@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -103,27 +104,6 @@ internal class ArScene(
     /** When the fix arrived (System.nanoTime), for moving the car on between fixes. */
     val fixNanos: Long,
 )
-
-private fun buildScene(ui: NavigationUiState, nowNanos: Long): ArScene? {
-  val loc = ui.location ?: return null
-  val geometry = ui.routeGeometry ?: return null
-  val origin = LatLng(loc.coordinates.lat, loc.coordinates.lng)
-  val enu = geometry.map { LatLng(it.lat, it.lng).toEnu(origin) }
-  // Rounded corners: a car drives an arc through a junction, not the sharp corner of the OSM way.
-  val ahead =
-      routeAhead(filletCorners(enu), aheadM = 400.0, stepM = 2.0)
-  if (ahead.size < 3) return null
-  val routeBearing = bearingDeg(ahead.first(), ahead[minOf(5, ahead.lastIndex)])
-  return ArScene(
-      ahead = ahead,
-      maneuverAtM = ui.progress?.distanceToNextManeuver,
-      speedMps = loc.speed?.value ?: 0.0,
-      routeHeadingDeg = routeBearing,
-      // The fix is already a little old when it gets here (GPS chip, snapping): count from when
-      // it was taken, or the car is drawn half a second behind where it is.
-      fixNanos = nowNanos - fixAgeNanos(loc.timestamp),
-  )
-}
 
 /** Age of a fix by its own clock, 0-1.5 s (a phone clock a bit off can't make it silly). */
 internal fun fixAgeNanos(taken: java.time.Instant?): Long {
@@ -193,13 +173,43 @@ fun ArJunctionView(
     if (prefs.contains("yaw")) engine.setManual(prefs.getFloat("yaw", 0f).toDouble(), prefs.getFloat("pitch", 0f).toDouble())
   }
 
-  val scene = remember(ui.location, ui.routeGeometry) { buildScene(ui, System.nanoTime()) }
-  LaunchedEffect(scene) {
-    scene ?: return@LaunchedEffect
-    engine.onFix(ui.location?.courseOverGround?.degrees?.toDouble(), scene.speedMps)
-    engine.routeStraightAhead = isStraight(scene.ahead)
+  // Where the car is along the route, filtered for what GPS really does at speed (missing speed,
+  // jumps, gaps): the carpet moves smoothly with the car and never jumps back.
+  val geometry = ui.routeGeometry
+  val follower =
+      remember(geometry) {
+        geometry?.takeIf { it.size >= 2 }?.let { g -> ArRouteFollower(g.map { LatLng(it.lat, it.lng) }) }
+      }
+  LaunchedEffect(ui.location, follower) {
+    val loc = ui.location ?: return@LaunchedEffect
+    follower ?: return@LaunchedEffect
+    val now = System.nanoTime()
+    follower.onFix(
+        p = LatLng(loc.coordinates.lat, loc.coordinates.lng),
+        accuracyM = loc.horizontalAccuracy,
+        speedMps = loc.speed?.value,
+        courseDeg = loc.courseOverGround?.degrees?.toDouble(),
+        // The fix is already a little old when it gets here (GPS chip, snapping): count from when
+        // it was taken, or the car is drawn behind where it is.
+        takenNanos = now - fixAgeNanos(loc.timestamp),
+        fixTimeMs = loc.timestamp.toEpochMilli(),
+        distanceToManeuverM = ui.progress?.distanceToNextManeuver,
+        distanceRemainingM = ui.progress?.distanceRemaining,
+    )
+    engine.onFix(loc.courseOverGround?.degrees?.toDouble(), follower.odometer.speedMps())
+    follower.frame(now - (engine.cameraLatencyS * 1e9).toLong())?.let { engine.routeStraightAhead = isStraight(it.ahead) }
   }
-  val gpsAccuracy = ui.location?.horizontalAccuracy
+
+  // A wrong-way or off-route verdict from one bad fix shouldn't flash the view red: it has to
+  // hold for a moment. Back on route counts at once.
+  val latestStanding by rememberUpdatedState(standing)
+  var settledStanding by remember { mutableStateOf<RouteStanding>(RouteStanding.OnRoute) }
+  LaunchedEffect(standing::class) {
+    if (standing !is RouteStanding.OnRoute) kotlinx.coroutines.delay(STANDING_DEBOUNCE_MS)
+    settledStanding = latestStanding
+  }
+  // Once shown, it follows the live details (distance, direction to the route).
+  val shownStanding = if (settledStanding !is RouteStanding.OnRoute && standing !is RouteStanding.OnRoute) standing else settledStanding
 
   // Frame clock: read only inside the draw lambda, so each frame redraws without recomposing.
   var frameNanos by remember { mutableLongStateOf(System.nanoTime()) }
@@ -207,9 +217,12 @@ fun ArJunctionView(
 
   var viewSize by remember { mutableStateOf(IntSize.Zero) }
   var track by remember { mutableStateOf(ArTrack.FINE_TUNING) }
-  LaunchedEffect(gpsAccuracy) {
+  LaunchedEffect(follower) {
     while (true) {
-      track = engine.track(gpsAccuracy)
+      // Hidden only when the position is really unknown: no fix that fits for a long while.
+      // A rough fix or two at speed doesn't blank the view any more.
+      val lost = follower == null || follower.odometer.lost(System.nanoTime())
+      track = engine.track(if (lost) Double.POSITIVE_INFINITY else null)
       kotlinx.coroutines.delay(400)
     }
   }
@@ -218,7 +231,7 @@ fun ArJunctionView(
   Box(modifier.fillMaxSize().background(Color.Black).onSizeChanged { viewSize = it }) {
     if (hasCamera) CameraWithRoadTracking(engine, onFov = { fovDeg = it }, Modifier.fillMaxSize())
 
-    if (scene != null && viewSize.width > 0) {
+    if (follower != null && viewSize.width > 0) {
       // Drag to slide the blue lane onto your lane (sideways = phone's turn on the mount, up and
       // down = its tilt); double-tap to hand it back to automatic.
       val focalPx = (max(viewSize.width, viewSize.height) / 2.0) / kotlin.math.tan(Math.toRadians(fovDeg) / 2.0)
@@ -256,23 +269,28 @@ fun ArJunctionView(
               }) {
         val now = frameNanos
         // For the moment the camera picture on screen was taken, like the pose.
-        val (raw, maneuverAt) = scene.at(now - (engine.cameraLatencyS * 1e9).toLong())
-        val routeHeading = routeHeadingAtCar(raw, scene.routeHeadingDeg)
+        val frame = follower.frame(now - (engine.cameraLatencyS * 1e9).toLong()) ?: return@Canvas
+        val raw = frame.ahead
+        val maneuverAt = frame.maneuverAtM
+        val routeHeading = routeHeadingAtCar(raw, bearingDeg(raw.first(), raw[minOf(5, raw.lastIndex)]))
         engine.routeLine = raw
         // Onto the lane the camera sees.
         val line = shiftSideways(raw, routeHeading, engine.laneShiftM())
         val projector = ArProjector(engine.pose(routeHeading), size.width, size.height, fovDeg)
         val t = if (dragging) ArTrack.MANUAL else track
-        drawArRoute(line, maneuverAt, standing, projector, phaseM = (now / 1e9 * 9.0) % CHEVRON_GAP_M, track = t)
+        // Chevrons fixed to the road (they pass under the car like the lane dashes do), which is what
+        // makes the carpet look painted on the road instead of floating in front of the camera.
+        val phase = (CHEVRON_GAP_M - frame.s % CHEVRON_GAP_M) % CHEVRON_GAP_M
+        drawArRoute(line, maneuverAt, shownStanding, projector, phaseM = phase, track = t)
         if (dragging) drawAlignGuide(projector, line)
       }
     }
-    if (standing !is RouteStanding.OnRoute) StandingTint(standing)
+    if (shownStanding !is RouteStanding.OnRoute) StandingTint(shownStanding)
 
     ArChrome(
         maneuver = ui.visualInstruction?.primaryContent,
         distanceToManeuver = ui.progress?.distanceToNextManeuver,
-        standing = standing,
+        standing = shownStanding,
         rerouting = ui.isCalculatingNewRoute == true,
         track = track,
         dragging = dragging,
@@ -349,6 +367,7 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
               val estimator = VanishingPointEstimator()
               val laneDetector = LaneDetector()
               var lastMs = 0L
+              var lumaBuf: ByteArray? = null
               val analysis =
                   ImageAnalysis.Builder()
                       .setResolutionSelector(
@@ -370,7 +389,11 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
                   lastMs = now
                   val plane = it.planes[0]
                   val buf = plane.buffer
-                  val bytes = ByteArray(buf.remaining()).also { b -> buf.get(b) }
+                  // One buffer for the whole session: a fresh 300 kB array 5 times a second kept the
+                  // garbage collector busy, which shows as stutter while driving.
+                  val n = buf.remaining()
+                  val bytes = lumaBuf?.takeIf { b -> b.size == n } ?: ByteArray(n).also { b -> lumaBuf = b }
+                  buf.get(bytes)
                   val img = uprightLuma(bytes, it.width, it.height, plane.rowStride, it.imageInfo.rotationDegrees)
                   estimator.estimate(img)?.let { vp ->
                     engine.onVanishingPoint(vp, img.width.toFloat() / img.height)
@@ -427,6 +450,9 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
 // ---- Drawing ---------------------------------------------------------------------------------
 
 internal const val CHEVRON_GAP_M = 9.0
+
+/** How long a wrong-way or off-route verdict must hold before the AR view shows it. */
+private const val STANDING_DEBOUNCE_MS = 1_800L
 
 /**
  * Closer than this the road is hidden by the bonnet and dashboard for a phone on the windscreen:
