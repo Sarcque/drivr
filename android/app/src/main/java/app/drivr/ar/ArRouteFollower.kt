@@ -12,6 +12,7 @@ class ArRouteFollower(route: List<LatLng>, clockNanos: () -> Long = System::nano
 
   /** Absolute position (m along the route) of the next maneuver. */
   private var maneuverS: Double? = null
+  private var pendingManeuverS: Double? = null
   private var lastFixMs: Long? = null
 
   // Cached piece of route: [cache] starts at [cacheS] (its origin), 2 m steps.
@@ -46,14 +47,31 @@ class ArRouteFollower(route: List<LatLng>, clockNanos: () -> Long = System::nano
     val hint = distanceRemainingM?.let { (odometer.lengthM - it).coerceIn(0.0, odometer.lengthM) }
     val used = odometer.onFix(p, accuracyM, speedMps, courseDeg, takenNanos, hint)
     val sAtFix = odometer.filteredAt(takenNanos)
-    if (distanceToManeuverM != null && sAtFix != null) {
+    // The engine's distance to the maneuver comes from its own snapped position, which follows
+    // a GPS jump; only a fix we trusted says where the maneuver is.
+    if (distanceToManeuverM != null && sAtFix != null && (used || maneuverS == null)) {
       val m = sAtFix + distanceToManeuverM
       val old = maneuverS
       // Same maneuver: steady it (the engine's distance jitters with its own snapping). A new one
       // (the step moved on): take it as it is.
-      maneuverS = if (old != null && kotlin.math.abs(m - old) < 25.0) old + 0.3 * (m - old) else m
+      val pending = pendingManeuverS
+      when {
+        old == null -> maneuverS = m
+        kotlin.math.abs(m - old) < 25.0 -> {
+          maneuverS = old + 0.3 * (m - old)
+          pendingManeuverS = null
+        }
+        // A different place: the step moved on, or the engine snapped to a GPS jump. Only when
+        // the next fix says the same.
+        pending != null && kotlin.math.abs(m - pending) < 25.0 -> {
+          maneuverS = m
+          pendingManeuverS = null
+        }
+        else -> pendingManeuverS = m
+      }
     } else if (distanceToManeuverM == null) {
       maneuverS = null
+      pendingManeuverS = null
     }
     return used
   }

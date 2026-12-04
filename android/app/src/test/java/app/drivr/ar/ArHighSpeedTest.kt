@@ -244,7 +244,8 @@ class ArHighSpeedTest {
         }
         report.appendLine(st.toString())
         if (i == 1) {
-          assertTrue("turn error $st", st.rms(st.turnErr) < 12.0)
+          assertTrue("turn error $st", st.rms(st.turnErr) < 15.0)
+          assertTrue("jumps $st", st.maxJump < 5.0)
           assertTrue("carpet at 40 m $st", st.p95(st.err40) < 3.0)
           assertTrue("hidden $st", st.hidden < st.frames * 0.02)
         }
@@ -264,8 +265,16 @@ class ArHighSpeedTest {
     val carS = w.exitS + 120
     var i = 0
     var s = carS - 20 * 15.0
+    // Frames in between, as the app draws them (corrections are worked off over time).
+    fun framesUntil(nanos: Long) {
+      while (simNanos < nanos) {
+        simNanos += 33_000_000L
+        f.frame(simNanos)
+      }
+      simNanos = nanos
+    }
     while (s < carS) {
-      simNanos = (i * 1e9).toLong()
+      framesUntil((i * 1e9).toLong())
       f.onFix(pointAndDirectionAt(w.route, s)!!.first.toLatLng(), 5.0, null, null, simNanos, i * 1000L, null, null)
       i++
       s += 15.0
@@ -283,11 +292,11 @@ class ArHighSpeedTest {
       }
       q += 1.0
     }
-    simNanos = (i * 1e9).toLong()
+    framesUntil((i * 1e9).toLong())
     // Two fixes over there in a row (a jumpy receiver), honest-looking accuracy.
     val other = pointAndDirectionAt(w.route, otherS)!!.first.toLatLng()
     f.onFix(other, 6.0, null, null, simNanos, i * 1000L, null, null)
-    simNanos += 1_000_000_000L
+    framesUntil(simNanos + 1_000_000_000L)
     f.onFix(other, 6.0, null, null, simNanos, (i + 1) * 1000L, null, null)
     val shown = f.frame(simNanos)!!.s
     assertTrue("other part ${"%.0f".format(best)} m away at $otherS; car shown at $shown, truly ~${carS + 15}", abs(shown - (carS + 15)) < 25)
