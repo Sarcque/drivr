@@ -89,7 +89,7 @@ class ArProjector(
   private fun dot(a: Enu, b: Enu) = a.x * b.x + a.y * b.y + a.z * b.z
 }
 
-private const val EARTH_RADIUS_M = 6_371_008.8
+internal const val EARTH_RADIUS_M = 6_371_008.8
 
 /** Local flat-earth conversion; exact enough within a few kilometres. */
 fun LatLng.toEnu(origin: LatLng): Enu {
