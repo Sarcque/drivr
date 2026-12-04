@@ -160,15 +160,19 @@ class RouteOdometer(route: List<LatLng>, private val clockNanos: () -> Long = Sy
 
     // Alpha-beta update. Gains a bit higher when the fix is precise.
     val dtMeas = ((takenNanos - lastAcceptNanos) / 1e9).coerceIn(0.2, 5.0)
-    val alpha = if (acc <= 8) 0.55 else if (acc <= 20) 0.4 else 0.25
-    val beta = if (hasReportedSpeed) 0.08 else 0.25
+    val alpha = if (acc <= 8) 0.55 else if (acc <= 20) 0.35 else 0.15
+    // Speed learned from positions: only from decent fixes, gently.
+    val beta = (if (hasReportedSpeed) 0.08 else 0.25) * (alpha / 0.55)
     val newS = predicted + alpha * innovation
     var newV = v + beta * innovation / dtMeas
     if (gpsSpeed != null) {
       // The receiver's Doppler speed is far better than differences of positions.
       newV += 0.6 * (gpsSpeed - newV)
     }
-    newV = newV.coerceIn(0.0, 70.0)
+    // A car can't brake or speed up faster than about 0.8 g: one odd fix can't stop it dead
+    // (which is what made the carpet fall behind and then jump).
+    val dvMax = 8.0 * dtMeas
+    newV = newV.coerceIn(v - dvMax, v + dvMax).coerceIn(0.0, 70.0)
     // A near-zero reported speed is a stop: don't creep on.
     if (gpsSpeed != null && gpsSpeed < 0.4) newV = 0.0
     commit(newS, newV, takenNanos, predicted)
