@@ -368,4 +368,20 @@ class HighSpeedDriveTest {
       assertTrue("fix $i at $p m, car at $s m", abs(p - s) < 60)
     }
   }
+
+  @Test
+  fun speedShownEvenWhenThePhoneSendsNone() {
+    // Some phones send no speed with their fixes (the speedometer showed "–"). The speed is then
+    // worked out from the positions, and it survives matching onto the route.
+    val filter = FixFilter()
+    val matcher = RouteMatcher().apply { setRoute(road.map { frame.lat(it.second) to frame.lon(it.first) }, "r") }
+    var last: Fix? = null
+    for (i in 0 until 12) {
+      val (x, y) = at(1_000.0 + i * 33.3)
+      val f = filter.accept(toFix(x, y, 8.0, null, null, 1_000L * i)) ?: continue
+      last = matcher.match(f).fix
+    }
+    val kmh = last!!.speedMps!! * 3.6
+    assertTrue("speed $kmh km/h, car at 120", abs(kmh - 120) < 8)
+  }
 }
