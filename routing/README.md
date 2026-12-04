@@ -22,12 +22,13 @@ What you need:
 Steps:
 
 ```bash
-sudo apt install -y docker.io docker-compose-v2 osmium-tool
+sudo apt install -y docker.io docker-compose-v2 osmium-tool jq
 git clone https://github.com/sarcque/drivr && cd drivr/routing
 cp .env.example .env && nano .env      # domain + a random token (openssl rand -hex 16)
 ./update-osm.sh                        # ~5 GB download, merges NL+BE+LU+DE
 docker compose up -d                   # first start builds the graph: ~30-60 min
 docker compose logs -f valhalla        # wait for "INFO: Found config file. Starting valhalla service!"
+./set-limits.sh && docker compose restart valhalla   # 3 alternatives, 50 exclude_locations
 curl "https://route.yourdomain.nl/<token>/status"
 ```
 
@@ -41,6 +42,9 @@ Only Germany and the Benelux are routable on this server. Longer trips (France, 
 through to the next server in the list automatically. For more countries, add them to
 `REGIONS` (Geofabrik names, e.g. `REGIONS="netherlands belgium luxembourg germany france"`) and
 use a server with more memory (all of Europe needs ~64 GB).
+
+No live traffic in the graph: Valhalla's times are free-flow plus OSM speed defaults. Drivr adds
+NDW jams itself when ranking routes and asks for routes around them (`exclude_locations`).
 
 ## B. Stadia Maps (hosted Valhalla)
 
