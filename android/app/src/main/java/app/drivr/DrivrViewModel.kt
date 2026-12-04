@@ -140,6 +140,7 @@ class DrivrViewModel(
     private val core: FerrostarCore = AppModule.ferrostarCore,
     private val locationProvider: NavigationLocationProvider = AppModule.locationProvider,
     private val liveLocation: app.drivr.location.DrivrLocationProvider? = AppModule.liveLocation,
+    private val matchedLocation: app.drivr.location.MatchedLocationProvider? = AppModule.matchedLocation,
     private val traffic: TrafficRepository = AppModule.traffic,
     private val placesRepo: PlacesRepository = AppModule.places,
     private val cameraClient: SpeedCameraClient = AppModule.speedCameras,
@@ -281,8 +282,13 @@ class DrivrViewModel(
       super.navigationUiState
           .map { ui -> ui.routeGeometry?.takeIf { ui.isNavigating() } }
           .distinctUntilChanged { a, b -> a === b }
-          .collect { geometry -> liveLocation?.followRoute(geometry?.map { it.lat to it.lng }, geometry) }
+          .collect { geometry ->
+            val points = geometry?.map { it.lat to it.lng }
+            liveLocation?.followRoute(points, geometry)
+            matchedLocation?.followRoute(points, geometry)
+          }
     }
+    watchStepProgress()
     viewModelScope.launch {
       hasLocationPermission
           .flatMapLatest { granted ->
@@ -292,8 +298,42 @@ class DrivrViewModel(
           .collect {
             browsingLocation.value = it
             if (hasLocationPermission.value) liveFix.value = it
-            checkRouteStanding(it)
+            // Off the main thread: it measures the fix against the whole route (long on a long trip).
+            kotlinx.coroutines.withContext(Dispatchers.Default) { checkRouteStanding(it) }
           }
+    }
+  }
+
+  /**
+   * Watchdog for a frozen trip: when the map-matched car is clearly past the end of the current
+   * step and the core hasn't moved on (it missed the end of the step at speed), skip to the next
+   * instruction ourselves. See [app.drivr.nav.StepWatchdog].
+   */
+  private fun watchStepProgress() {
+    val matched = matchedLocation ?: return
+    val watchdog = app.drivr.nav.StepWatchdog()
+    var endFor: Any? = null
+    var endM: Double? = null
+    viewModelScope.launch(Dispatchers.Default) {
+      matched.state.filterNotNull().collect { m ->
+        val nav = core.state.value
+        val trip = nav.tripState as? uniffi.ferrostar.TripState.Navigating ?: return@collect
+        // Matched against this route? (Right after a reroute the matcher may still have the old one.)
+        if (m.routeKey !== super.navigationUiState.value.routeGeometry) return@collect
+        // The last step (arriving) is left to the core.
+        val step = trip.remainingSteps.takeIf { it.size >= 2 }?.first()
+        if (step == null || step.geometry.isEmpty()) return@collect
+        if (endFor !== step) {
+          endFor = step
+          val end = step.geometry.last()
+          endM = matched.progressOf(end.lat, end.lng, m.progressM)
+        }
+        val carM = if (m.onRoute) m.progressM else null
+        if (watchdog.check(step, endM, carM, m.timeMs)) {
+          Log.w(TAG, "Step watchdog: car at ${carM?.toInt()} m, step ended at ${endM?.toInt()} m; advancing")
+          core.advanceToNextStep()
+        }
+      }
     }
   }
 

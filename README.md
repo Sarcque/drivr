@@ -40,6 +40,13 @@ What works today:
   on along the route through tunnels, and a 60 fps animator that draws the car where it is *now*
   (dead reckoning between fixes, along the route line) for both the puck and the camera. A
   simulated noisy drive (`LocationPipelineTest`) checks it: mean error 61 m → 6.5 m, no jumps.
+- Stable at motorway speed: the navigation core gets fixes map-matched onto the route
+  (`RouteMatcher`; a stray fix is ridden out, the real position only goes through after ~3 s off
+  the route), the next instruction comes as soon as the car is on a later step (not only inside
+  a 30 m window around the junction, which 130 km/h jumps over), a watchdog skips an instruction
+  the car has clearly passed, and new routes are only fetched when the car is really off the
+  route (at most every 8 s). `HighSpeedDriveTest` drives 28 km at 130 km/h with bad GPS: the
+  instruction on screen lagged up to 175 s behind the junction before, now at most 1 s.
 - Early lane changes: the banner counts the worst-case lane changes to the exit lane and starts
   "Move right now · up to 4 lanes" early enough (400 m per change, at most one left in the final
   500 m, plus a heads-up 1.5 km before that on motorways).
