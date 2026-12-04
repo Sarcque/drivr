@@ -62,12 +62,16 @@ class DrivrLocationProvider(context: Context) : NavigationLocationProviding {
               // Predicted (tunnel) fixes skip the filter: it only ever learns from measurements,
               // so a real fix after the tunnel is never mistaken for an out-of-order one.
               val out = if (raw.predicted) raw else filter.accept(raw)?.also(bridge::onRealFix) ?: return
+              TripRecorder.onOut(out)
               val loc = out.toLocation(wallTimeMs)
               lastOut = loc
               trySend(loc)
             }
 
-            val listener = LocationListener { l -> l.toFix()?.let { handle(it, l.time) } }
+            val listener = LocationListener { l ->
+              TripRecorder.onRaw(l)
+              l.toFix()?.let { handle(it, l.time) }
+            }
             val providers = mutableListOf<String>()
             runCatching {
                   freshLastKnown()?.let { l -> l.toFix()?.let { handle(it, l.time) } }

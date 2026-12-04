@@ -289,6 +289,10 @@
     <string name="settings_developer">Developer</string>
     <string name="settings_test_drive">Test drive button</string>
     <string name="settings_test_drive_sub">Shows a simulated drive from Utrecht to Amersfoort on the start screen</string>
+    <string name="settings_record_trips">Record trips</string>
+    <string name="settings_record_trips_sub">Saves the GPS and what Drivr showed during each trip on this phone, to share when something went wrong</string>
+    <string name="settings_share_trip">Share last trip</string>
+    <string name="settings_share_trip_none">No trip recorded yet</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Voice commands</string>
     <string name="settings_voice_commands">“Hey Drivr”</string>

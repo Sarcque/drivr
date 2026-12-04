@@ -288,6 +288,10 @@
     <string name="settings_developer">Développeur</string>
     <string name="settings_test_drive">Bouton trajet test</string>
     <string name="settings_test_drive_sub">Affiche un trajet simulé d\'Utrecht à Amersfoort sur l\'écran d\'accueil</string>
+    <string name="settings_record_trips">Enregistrer les trajets</string>
+    <string name="settings_record_trips_sub">Garde sur ce téléphone le GPS et ce que Drivr affichait pendant chaque trajet, à partager en cas de problème</string>
+    <string name="settings_share_trip">Partager le dernier trajet</string>
+    <string name="settings_share_trip_none">Aucun trajet enregistré</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Commandes vocales</string>
     <string name="settings_voice_commands">“Hey Drivr”</string>

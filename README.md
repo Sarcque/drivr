@@ -31,7 +31,15 @@ data. No API keys, no paid services.
 
 What works today:
 
-- MapLibre map with a driving camera (zoom 17.6, 60° pitch, puck in the lower third).
+- MapLibre map with a driving camera (60° pitch, puck in the lower third) whose zoom follows the
+  speed like a car navigator (`ui/DrivingZoom.kt`): 17.6 in town, out to 15.5 at 130 km/h so the
+  map always shows 10+ seconds of road ahead, and in again ~15 s before a turn or exit so the
+  junction is in view. Eased over a couple of seconds; pinching the map turns it off until the
+  camera follows the car again.
+- Trip recorder (Settings › Developer › Record trips, off by default): one file per trip on the
+  phone with every raw GPS fix, the filtered position and what the screen showed (instruction,
+  distance, speed, off-route, zoom), in JSON Lines. **Share last trip** sends it, so a drive that
+  went wrong can be replayed exactly. Nothing leaves the phone unless you share it.
 - Routing through Valhalla with Ferrostar's navigation session: snapping, step advance, rerouting,
   spoken instructions (Android TTS), foreground service.
 - Live position like a car navigator (`location/`): Android's own location services at high

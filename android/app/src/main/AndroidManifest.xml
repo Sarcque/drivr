@@ -36,6 +36,17 @@
             android:name="com.stadiamaps.ferrostar.core.service.FerrostarForegroundService"
             android:foregroundServiceType="location" />
 
+        <!-- Shares recorded trips (Settings › Developer › Record trips). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Only so Drivr can see and control the music app that is playing (media sessions). -->
         <service
             android:name=".music.MusicListenerService"
