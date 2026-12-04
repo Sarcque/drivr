@@ -194,6 +194,7 @@
     <string name="settings_faster_routes_sub">En cas de bouchon devant, propose un trajet plus rapide. Vous choisissez ; jamais de changement automatique</string>
     <string name="route_choice_via">par %1$s</string>
     <string name="route_choice_traffic_delay">%1$s de retard (trafic)</string>
+    <string name="route_choice_around_jam">Contourne le bouchon</string>
     <string name="route_choice_closed">Route fermée sur cet itinéraire</string>
     <string name="route_choice_fastest">Plus rapide</string>
     <string name="route_choice_same_time">Même durée</string>
@@ -223,6 +224,7 @@
     <string name="ar_locked">Calé sur la route</string>
     <string name="ar_no_camera">Caméra indisponible</string>
     <string name="route_checking_border">Vérification des contrôles frontaliers…</string>
+    <string name="route_checking_traffic">Recherche d’un itinéraire contournant le bouchon…</string>
     <string name="border_check_delay">Contrôle frontière %1$s · +%2$s d\'attente</string>
     <string name="border_check_reported">Contrôle frontière signalé à %1$s</string>
     <string name="border_check_possible">Contrôle frontière possible à %1$s · rien de signalé</string>

@@ -194,6 +194,7 @@
     <string name="settings_faster_routes_sub">Bei Stau voraus einen schnelleren Weg anbieten. Du entscheidest; es wird nie von selbst gewechselt</string>
     <string name="route_choice_via">über %1$s</string>
     <string name="route_choice_traffic_delay">%1$s Verzögerung durch Stau</string>
+    <string name="route_choice_around_jam">Um den Stau herum</string>
     <string name="route_choice_closed">Straße auf dieser Route gesperrt</string>
     <string name="route_choice_fastest">Schnellste</string>
     <string name="route_choice_same_time">Gleich schnell</string>
@@ -223,6 +224,7 @@
     <string name="ar_locked">Auf der Straße ausgerichtet</string>
     <string name="ar_no_camera">Kamera nicht verfügbar</string>
     <string name="route_checking_border">Grenzkontrollen werden geprüft…</string>
+    <string name="route_checking_traffic">Weg um den Stau wird gesucht…</string>
     <string name="border_check_delay">Grenzkontrolle %1$s · +%2$s Wartezeit</string>
     <string name="border_check_reported">Grenzkontrolle gemeldet bei %1$s</string>
     <string name="border_check_possible">Mögliche Grenzkontrolle bei %1$s · nichts gemeldet</string>
