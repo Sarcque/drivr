@@ -146,12 +146,15 @@ internal fun Location.toFix(): Fix? {
       bearingDeg = if (hasBearing() && hasSpeed() && speed > 0.5f) bearing.toDouble() else null,
       // The monotonic clock: GPS / network time can jump, this can't.
       timeMs = elapsedRealtimeNanos / 1_000_000,
+      predicted = provider == PREDICTED_PROVIDER,
   )
 }
 
+internal const val PREDICTED_PROVIDER = "drivr-predicted"
+
 /** Back to an Android Location, with speed and course always marked as known when we have them. */
 internal fun Fix.toLocation(wallTimeMs: Long): Location =
-    Location(if (predicted) "drivr-predicted" else "drivr").apply {
+    Location(if (predicted) PREDICTED_PROVIDER else "drivr").apply {
       latitude = lat
       longitude = lon
       accuracy = accuracyM.toFloat()
