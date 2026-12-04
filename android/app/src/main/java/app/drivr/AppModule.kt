@@ -31,7 +31,7 @@ import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
  * Hand-rolled dependency wiring. Every service here is free and open:
  * - Location: Android's own LocationManager (no Google Play Services), high accuracy, filtered,
  *   smoothed and bridged through tunnels by [app.drivr.location.DrivrLocationProvider].
- * - Routing: Valhalla (FOSS), see BuildConfig.VALHALLA_URL.
+ * - Routing: Valhalla (FOSS) over one or more servers, see BuildConfig.ROUTING_URLS and FailoverRouting.
  * - Map: MapLibre Native (FOSS) with Drivr's own style on OpenFreeMap tiles (style/ in the repo).
  * - Traffic: NDW open data (Dutch government, free, no key).
  */
@@ -62,18 +62,34 @@ object AppModule {
     OkHttpClient.Builder().callTimeout(Duration.ofSeconds(20)).build().toOkHttpClientProvider()
   }
 
-  val ferrostarCore: FerrostarCore by lazy {
-    val provider = WellKnownRouteProvider.Valhalla(BuildConfig.VALHALLA_URL, "auto")
+  /**
+   * Every route request (trip start, alternatives, reroutes, detours) goes through here: the
+   * configured servers in order, a slow one overtaken by the next after 2.5 s, a dead one skipped
+   * for a minute, FOSSGIS as the last resort. See [app.drivr.routing.FailoverRouting].
+   */
+  val routing: app.drivr.routing.FailoverRouting by lazy {
     // Valhalla options: metric units, and ask for lane-level banner data (Ferrostar requests
     // OSRM-format output with banner instructions, which carry the per-lane indications).
     // Turn instructions and the spoken prompts come back in the app language.
     val options = mapOf("units" to "kilometers", "language" to app.drivr.i18n.L10n.valhallaLanguage())
     settings.state // loads the avoid settings into RoutePreferences before the first request
+    app.drivr.routing.FailoverRouting(
+        endpoints = app.drivr.routing.RoutingConfig.parse(BuildConfig.ROUTING_URLS),
+        adapterFor = { endpoint ->
+          uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(
+              WellKnownRouteProvider.Valhalla(endpoint.url, "auto").withJsonOptions(options))
+        },
+        http =
+            OkHttpClient.Builder()
+                .connectTimeout(Duration.ofSeconds(4))
+                .readTimeout(Duration.ofSeconds(15))
+                .build(),
+    )
+  }
+
+  val ferrostarCore: FerrostarCore by lazy {
     FerrostarCore(
-        // Wrapped so every request, reroutes included, carries the avoid settings (tolls, ferries…).
-        routeProvider =
-            com.stadiamaps.ferrostar.core.RouteProvider.RouteAdapter(
-                PreferencesRouteAdapter(uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(provider.withJsonOptions(options)))),
+        routeProvider = com.stadiamaps.ferrostar.core.RouteProvider.CustomProvider(routing),
         httpClient = httpClient,
         locationProvider = locationProvider,
         foregroundServiceManager =
@@ -87,19 +103,16 @@ object AppModule {
                 RouteDeviationTracking.StaticThreshold(15U, 50.0),
                 CourseFiltering.SNAP_TO_ROUTE,
             ),
-    )
+    ).apply {
+      // Off route: ask again after 3 s instead of 5 if the first new route still doesn't fit
+      // (e.g. the driver took yet another turn), as long as the car moved 40 m since.
+      minimumTimeBeforeRecalculation = kotlin.time.Duration.parse("3s")
+      minimumMovementBeforeRecalculation = 40.0
+    }
   }
 
-  /** The same Valhalla routing, asking for up to three alternatives (trip start and jam checks). */
-  val alternativeRoutes: AlternativeRoutesClient by lazy {
-    val provider =
-        WellKnownRouteProvider.Valhalla(BuildConfig.VALHALLA_URL, "auto")
-            .withJsonOptions(mapOf("units" to "kilometers", "language" to app.drivr.i18n.L10n.valhallaLanguage(), "alternates" to 3))
-    AlternativeRoutesClient(
-        OkHttpClient.Builder().callTimeout(Duration.ofSeconds(25)).build(),
-        uniffi.ferrostar.RouteAdapter.fromWellKnownRouteProvider(provider),
-    )
-  }
+  /** The same routing, asking for up to three alternatives (trip start and jam checks). */
+  val alternativeRoutes: AlternativeRoutesClient by lazy { AlternativeRoutesClient(routing) }
 
   /** Live border-check reports from the Autobahn GmbH open traffic API (free, no key). */
   val borderReports: app.drivr.traffic.BorderReportsClient by lazy {

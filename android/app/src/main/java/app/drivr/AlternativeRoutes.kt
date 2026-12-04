@@ -10,56 +10,27 @@ import app.drivr.traffic.RouteChoice
 import app.drivr.traffic.ScoredRoute
 import app.drivr.traffic.TrafficEvent
 import java.time.Instant
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.ferrostar.Route
-import uniffi.ferrostar.RouteAdapter
 import uniffi.ferrostar.RouteRequest
 import uniffi.ferrostar.UserLocation
 import uniffi.ferrostar.Waypoint
 
 /**
- * Asks Valhalla for the route plus up to [count] alternatives. Kept apart from Ferrostar's own
- * routing so reroutes and detour checks stay quick; only trip starts and jam checks use this.
+ * Asks Valhalla for the route plus up to three alternatives. Reroutes and detour checks use plain
+ * requests (quicker); only trip starts and jam checks use this. Same servers and failover as every
+ * other route request ([app.drivr.routing.FailoverRouting]).
  */
-class AlternativeRoutesClient(
-    private val http: OkHttpClient,
-    private val adapter: uniffi.ferrostar.RouteAdapterInterface,
-) {
+class AlternativeRoutesClient(private val routing: app.drivr.routing.FailoverRouting) {
   /**
    * [avoid]: Valhalla `exclude_polygons` (e.g. border checkpoints, see [BorderChecks.avoidPolygons]);
    * with it only the one best route around them is asked for.
    */
   suspend fun routes(from: UserLocation, waypoints: List<Waypoint>, avoid: JSONArray? = null): List<Route> =
-      routes(from, waypoints, avoid, PreferencesRouteAdapter(adapter))
-
-  private suspend fun routes(from: UserLocation, waypoints: List<Waypoint>, avoid: JSONArray?, adapter: PreferencesRouteAdapter): List<Route> =
-      withContext(Dispatchers.IO) {
-        val request =
-            when (val r = adapter.generateRequest(from, waypoints)) {
-              is RouteRequest.HttpPost -> {
-                val body =
-                    if (avoid == null) r.body
-                    else JSONObject(String(r.body)).put("exclude_polygons", avoid).put("alternates", 0).toString().toByteArray()
-                Request.Builder()
-                    .url(r.url)
-                    .apply { r.headers.forEach { (k, v) -> header(k, v) } }
-                    .post(body.toRequestBody((r.headers["Content-Type"] ?: "application/json").toMediaType()))
-                    .build()
-              }
-              is RouteRequest.HttpGet ->
-                  Request.Builder().url(r.url).apply { r.headers.forEach { (k, v) -> header(k, v) } }.build()
-            }
-        http.newCall(request).execute().use { response ->
-          check(response.isSuccessful) { "HTTP ${response.code}" }
-          adapter.parseResponse(response.body.bytes())
-        }
+      // Alternatives take the server longer: give it 4 s before asking the next one as well.
+      routing.routes(from, waypoints, hedgeAfterMs = 4_000) { body ->
+        if (avoid == null) body.put("alternates", 3) else body.put("exclude_polygons", avoid).put("alternates", 0)
       }
 }
 

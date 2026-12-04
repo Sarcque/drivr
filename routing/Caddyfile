@@ -1,0 +1,14 @@
+# HTTPS (Let's Encrypt, automatic) in front of Valhalla. Only /route is open, and only with the
+# token in the URL, so the server isn't free routing for the whole internet:
+#   https://route.example.nl/<token>/route
+{$ROUTING_DOMAIN} {
+	encode gzip
+	handle_path /{$ROUTING_TOKEN}/* {
+		@route path /route /status
+		handle @route {
+			reverse_proxy valhalla:8002
+		}
+		respond 404
+	}
+	respond 404
+}
