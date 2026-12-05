@@ -1,6 +1,9 @@
-"""Generates drivr-style.json: Drivr's MapLibre style on OpenFreeMap's free OpenMapTiles vector tiles.
+"""Generates drivr-style.json (day) and drivr-style-night.json: Drivr's MapLibre style on
+OpenFreeMap's free OpenMapTiles vector tiles.
 
-Muted, flat palette shared with the web prototype. No API keys. Run: python3 build_style.py
+Muted, flat palette shared with the web prototype. The night style is the same map with every
+colour swapped for a dark one (NIGHT below): dark land, lighter roads, calm labels, so the screen
+doesn't dazzle in the dark. No API keys. Run: python3 build_style.py
 """
 import json, pathlib
 
@@ -11,6 +14,18 @@ C = dict(
     service="#e0e4e8", path="#c9ced3", rail="#c1c6cc", tunnel="#e4e7ea",
     label="#4b525b", label_place="#2b3036", halo="#ffffff", shield_a="#c8102e", shield_n="#a07b00",
 )
+# Colours used directly in layers (not in C), so the night style can swap them too.
+WATER_LABEL = "#5d7f9a"
+E_ROAD = "#00843d"
+# Night: dark blue-grey land, roads clearly lighter than the land around them.
+NIGHT = dict(
+    land="#1b2027", residential="#1f252d", park="#1c2823", wood="#1a2620", farmland="#1e2420",
+    water="#0f1c29", waterway="#17293b", building="#283039", building3d="#323b46",
+    casing="#11151a", casing_major="#0b0e12", road="#46515f", road_minor="#36404b",
+    service="#2e363f", path="#3a434d", rail="#3c444e", tunnel="#262c34",
+    label="#a9b2bc", label_place="#e2e7ed", halo="#13171c", shield_a="#ff6b7d", shield_n="#e3b743",
+)
+NIGHT_EXTRA = {WATER_LABEL: "#7193ae", E_ROAD: "#3fcf82"}
 FONT = ["Noto Sans Regular"]
 FONT_BOLD = ["Noto Sans Bold"]
 
@@ -100,7 +115,7 @@ layers += [
                "fill-extrusion-opacity": 0.75}},
     {"id": "label-water", "type": "symbol", "source": "omt", "source-layer": "water_name",
      "layout": {"text-field": ["get", "name"], "text-font": FONT, "text-size": 12},
-     "paint": {"text-color": "#5d7f9a", "text-halo-color": C["halo"], "text-halo-width": 1}},
+     "paint": {"text-color": WATER_LABEL, "text-halo-color": C["halo"], "text-halo-width": 1}},
     {"id": "label-road", "type": "symbol", "source": "omt", "source-layer": "transportation_name", "minzoom": 13,
      "filter": cls("minor", "tertiary", "secondary", "primary", "trunk", "service"),
      "layout": {"symbol-placement": "line", "text-field": ["get", "name"], "text-font": FONT,
@@ -110,7 +125,7 @@ layers += [
      "filter": ["all", ["has", "ref"], ["<=", ["get", "ref_length"], 6], cls("motorway", "trunk", "primary")],
      "layout": {"symbol-placement": "line", "symbol-spacing": 400, "text-field": ["get", "ref"],
                 "text-font": FONT_BOLD, "text-size": 12, "text-rotation-alignment": "viewport"},
-     "paint": {"text-color": ["match", ["get", "network"], ["e-road"], "#00843d",
+     "paint": {"text-color": ["match", ["get", "network"], ["e-road"], E_ROAD,
                               ["match", ["slice", ["get", "ref"], 0, 1], "A", C["shield_a"], "N", C["shield_n"], C["label"]]],
                "text-halo-color": C["halo"], "text-halo-width": 2}},
     {"id": "label-village", "type": "symbol", "source": "omt", "source-layer": "place", "minzoom": 11,
@@ -135,5 +150,21 @@ style = {
     "layers": layers,
 }
 out = pathlib.Path(__file__).with_name("drivr-style.json")
-out.write_text(json.dumps(style, indent=1))
+day = json.dumps(style, indent=1)
+out.write_text(day)
 print(f"wrote {out} with {len(layers)} layers")
+
+# Night: every day colour swapped for its night one (each day colour is used for one role only).
+swap = {C[k]: NIGHT[k] for k in C} | NIGHT_EXTRA
+assert len(swap) == len(C) + len(NIGHT_EXTRA), "two palette entries share a colour"
+night = day
+for d, n in swap.items():
+    night = night.replace(f'"{d}"', f'"{n}"')
+night = json.loads(night)
+night["name"] = "Drivr night"
+for lyr in night["layers"]:
+    if lyr["id"] == "building-3d":
+        lyr["paint"]["fill-extrusion-opacity"] = 0.85
+out_night = pathlib.Path(__file__).with_name("drivr-style-night.json")
+out_night.write_text(json.dumps(night, indent=1))
+print(f"wrote {out_night}")

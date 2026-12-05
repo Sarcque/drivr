@@ -6,6 +6,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Map colours: light by day and dark at night (by the sun where you are), or always one of them. */
+enum class MapTheme(@androidx.annotation.StringRes val labelRes: Int) {
+  AUTO(app.drivr.R.string.map_theme_auto),
+  DAY(app.drivr.R.string.map_theme_day),
+  NIGHT(app.drivr.R.string.map_theme_night),
+}
+
 enum class Units(@androidx.annotation.StringRes val labelRes: Int) {
   METRIC(app.drivr.R.string.units_metric),
   IMPERIAL(app.drivr.R.string.units_imperial),
@@ -28,6 +35,8 @@ data class Settings(
     val trafficAlerts: Boolean = true,
     val buildings3d: Boolean = true,
     val units: Units = Units.METRIC,
+    /** Day or night map; Auto follows sunset and sunrise where the car is. */
+    val mapTheme: MapTheme = MapTheme.AUTO,
     /** Music card reachable from the driving menu. Off by default to keep the drive calm. */
     val musicWhileDriving: Boolean = false,
     /** Offer a quicker way when a jam is ahead (the driver decides; never switches by itself). */
@@ -67,6 +76,7 @@ class SettingsStore(context: Context) {
         .putBoolean("trafficAlerts", next.trafficAlerts)
         .putBoolean("buildings3d", next.buildings3d)
         .putString("units", next.units.name)
+        .putString("mapTheme", next.mapTheme.name)
         .putBoolean("musicWhileDriving", next.musicWhileDriving)
         .putBoolean("fasterRoutes", next.fasterRoutes)
         .putBoolean("borderChecks", next.borderChecks)
@@ -105,6 +115,7 @@ class SettingsStore(context: Context) {
             showTestDrive = prefs.getBoolean("showTestDrive", d.showTestDrive),
             recordTrips = prefs.getBoolean("recordTrips", d.recordTrips),
             units = runCatching { Units.valueOf(prefs.getString("units", d.units.name)!!) }.getOrDefault(d.units),
+            mapTheme = runCatching { MapTheme.valueOf(prefs.getString("mapTheme", d.mapTheme.name)!!) }.getOrDefault(d.mapTheme),
         )
         .also {
           DisplayUnits.imperial = it.units == Units.IMPERIAL

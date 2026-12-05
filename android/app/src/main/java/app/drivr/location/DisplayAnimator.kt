@@ -104,7 +104,9 @@ class DisplayAnimator(
             err < 0 && err > -25.0 -> shownProgress + (v * dt + err * k).coerceAtLeast(0.0)
             else -> shownProgress + v * dt + err * k
           }.coerceIn(0.0, t.lengthM)
-      val (la, lo) = t.positionAt(shownProgress)
+      // Corners rounded like the car really drives them (wider at speed): the puck and the
+      // camera swing through a junction instead of pivoting on the route line's corner.
+      val (la, lo) = t.roundedPositionAt(shownProgress, cornerRadiusM(fixSpeed))
       shownLat = la
       shownLon = lo
       targetBearing = t.bearingAt(shownProgress)
@@ -151,3 +153,6 @@ class DisplayAnimator(
     return Pose(shownLat, shownLon, shownBearing, fixSpeed)
   }
 }
+
+/** How far before and after a route corner the car's arc starts, m: tight in town, wide at speed. */
+internal fun cornerRadiusM(speedMps: Double): Double = (3.0 + 0.35 * speedMps).coerceIn(4.0, 12.0)

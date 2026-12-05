@@ -158,6 +158,10 @@
     <string name="settings_traffic_map_sub">Staus einfärben und Vorfälle zeigen</string>
     <string name="settings_3d">3D-Gebäude</string>
     <string name="settings_3d_sub">Ausschalten für eine flachere, ruhigere Karte</string>
+    <string name="settings_map_theme">Kartenfarben</string>
+    <string name="map_theme_auto">Auto</string>
+    <string name="map_theme_day">Tag</string>
+    <string name="map_theme_night">Nacht</string>
     <string name="settings_distances">Entfernungen</string>
     <string name="settings_credits">Kartendaten © OpenStreetMap-Mitwirkende · Kacheln OpenFreeMap · Routing Valhalla (FOSSGIS) · Verkehr NDW</string>
     <string name="settings_language">Sprache</string>

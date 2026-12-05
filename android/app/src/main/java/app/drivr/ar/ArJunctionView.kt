@@ -227,6 +227,11 @@ fun ArJunctionView(
     }
   }
   var dragging by remember { mutableStateOf(false) }
+  // Animation clocks for the turn arrow, the sign and the carpet's pulse (see ArAnim).
+  val animClock = remember { ArAnimClock() }
+  // When the overlay started drawing (frame clock), for its fade-in; a plain holder, set while drawing.
+  val drawingSince = remember { longArrayOf(0L) }
+  val maneuverKey = ui.remainingSteps?.size to ui.visualInstruction?.primaryContent?.text
 
   Box(modifier.fillMaxSize().background(Color.Black).onSizeChanged { viewSize = it }) {
     if (hasCamera) CameraWithRoadTracking(engine, onFov = { fovDeg = it }, Modifier.fillMaxSize())
@@ -281,7 +286,18 @@ fun ArJunctionView(
         // Chevrons fixed to the road (they pass under the car like the lane dashes do), which is what
         // makes the carpet look painted on the road instead of floating in front of the camera.
         val phase = (CHEVRON_GAP_M - frame.s % CHEVRON_GAP_M) % CHEVRON_GAP_M
-        drawArRoute(line, maneuverAt, shownStanding, projector, phaseM = phase, track = t)
+        val anim = animClock.at(now, maneuverKey, maneuverAt)
+        // The whole overlay fades in when it starts drawing, instead of popping on.
+        if (!t.draws) drawingSince[0] = 0L else if (drawingSince[0] == 0L) drawingSince[0] = now
+        val fadeIn = if (drawingSince[0] == 0L) 0f else ((now - drawingSince[0]) / 400e6f).coerceIn(0f, 1f)
+        if (fadeIn < 1f) {
+          drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height),
+              androidx.compose.ui.graphics.Paint().apply { alpha = fadeIn })
+          drawArRoute(line, maneuverAt, shownStanding, projector, phaseM = phase, track = t, anim = anim)
+          drawContext.canvas.restore()
+        } else {
+          drawArRoute(line, maneuverAt, shownStanding, projector, phaseM = phase, track = t, anim = anim)
+        }
         if (dragging) drawAlignGuide(projector, line)
       }
     }
@@ -471,6 +487,7 @@ internal fun DrawScope.drawArRoute(
     p: ArProjector,
     phaseM: Double,
     track: ArTrack = ArTrack.LOCKED,
+    anim: ArAnim = ArAnim.STILL,
 ) {
   when (standing) {
     // Wrong way: the route is behind; painting it ahead would say "carry on". The tint and the
@@ -489,11 +506,80 @@ internal fun DrawScope.drawArRoute(
   // Past the turn only a short stub into the new road; the rest would lie along the horizon.
   val carpetTo = minOf(reach, maneuverAtM?.plus(14.0) ?: reach)
   drawCarpet(line, p, CarpetBlue, alphaNear = 0.6f, fromM = CARPET_START_M, toM = carpetTo)
+  anim.pulse?.let { drawCarpetPulse(line, p, it, toM = minOf(carpetTo, 60.0)) }
   drawChevrons(line, p, phaseM, until = minOf(maneuverAtM?.minus(8.0) ?: 70.0, 70.0, reach))
   if (maneuverAtM != null && maneuverAtM > CARPET_START_M && maneuverAtM < 300.0) {
-    if (maneuverAtM < 70.0) drawTurnArrow(line, maneuverAtM, p)
-    drawTurnSign(line, maneuverAtM, p)
+    if (maneuverAtM < TURN_BOARDS_FROM_M) drawTurnChevrons(line, maneuverAtM, p, grow = anim.arrowGrow, sweep = anim.arrowSweep)
+    drawTurnSign(line, maneuverAtM, p, pop = anim.signPop)
   }
+}
+
+/**
+ * Where the overlay's animations are at this frame. Times come from the frame clock in
+ * [ArJunctionView]; screenshots and tests use [STILL] (everything shown in full, nothing moving).
+ */
+internal data class ArAnim(
+    /** Chevron boards at the corner appearing one by one: 0 = none yet, 1 = all of them. */
+    val arrowGrow: Float = 1f,
+    /** A light running along the boards into the turn, 0-1 along them, or null between runs. */
+    val arrowSweep: Float? = null,
+    /** Turn sign popping up: 0 = not yet, 1 = full size (overshoots a little on the way). */
+    val signPop: Float = 1f,
+    /** A soft band of light moving away along the carpet, 0-1 of the way, or null. */
+    val pulse: Float? = null,
+) {
+  companion object {
+    val STILL = ArAnim()
+  }
+}
+
+/** Keeps the animation clocks for [ArAnim] across frames (plain fields: read and set while drawing). */
+internal class ArAnimClock {
+  private var key: Any? = null
+  private var arrowSince = 0L
+  private var signSince = 0L
+  private var arrowOn = false
+  private var signOn = false
+  private val startedAt = System.nanoTime()
+
+  fun at(nowNanos: Long, maneuverKey: Any?, maneuverAtM: Double?): ArAnim {
+    if (maneuverKey != key) {
+      key = maneuverKey
+      arrowOn = false
+      signOn = false
+    }
+    val m = maneuverAtM
+    if (m != null && m < TURN_BOARDS_FROM_M && !arrowOn) { arrowOn = true; arrowSince = nowNanos }
+    if (m != null && m < 300.0 && !signOn) { signOn = true; signSince = nowNanos }
+    val arrowS = (nowNanos - arrowSince) / 1e9
+    val grow = if (!arrowOn) 0f else easeOut((arrowS / ARROW_GROW_S).toFloat())
+    // Once they are all up, they light up one after another every 1.6 s.
+    val sweepT = if (arrowOn && arrowS > ARROW_GROW_S) ((arrowS - ARROW_GROW_S) % 1.6) / 0.9 else 2.0
+    val signS = (nowNanos - signSince) / 1e9
+    val pop = if (!signOn) 0f else backOut((signS / 0.45).toFloat())
+    // The carpet's pulse: every 2.2 s, a band of light runs away from the car for 1.4 s.
+    val pulseT = (((nowNanos - startedAt) / 1e9) % 2.2) / 1.4
+    return ArAnim(
+        arrowGrow = grow,
+        arrowSweep = sweepT.takeIf { it <= 1.0 }?.toFloat(),
+        signPop = pop,
+        pulse = pulseT.takeIf { it <= 1.0 }?.toFloat(),
+    )
+  }
+}
+
+private const val ARROW_GROW_S = 0.6
+
+private fun easeOut(t: Float): Float {
+  val c = t.coerceIn(0f, 1f)
+  return 1f - (1f - c) * (1f - c) * (1f - c)
+}
+
+/** Ease with a small overshoot (to ~1.08 and back), for things that pop up. */
+private fun backOut(t: Float): Float {
+  val c = t.coerceIn(0f, 1f) - 1f
+  val k = 1.70158f
+  return 1f + c * c * ((k + 1f) * c + k)
 }
 
 /**
@@ -631,32 +717,76 @@ internal fun turnAngleDeg(line: List<Enu>, maneuverAtM: Double): Double {
   return angleDiffDeg(b1, b0)
 }
 
+/** The chevron boards at the corner appear this far before the turn, m. */
+internal const val TURN_BOARDS_FROM_M = 160.0
+
+private val ArrowEdge = Color(0xFF0A3A94)
+
 /**
- * Close to the turn: a thick white arrow painted on the carpet through the maneuver (from 8 m
- * before it into the new road).
+ * Upright chevrons standing along the new road just past the corner, like the black-and-white
+ * chevron boards on a sharp bend. Paint on the road lies almost flat from a car's height and is
+ * hard to read beyond 30 m; boards standing up stay readable from far and show exactly which
+ * road to take. They light up one after another into the turn ([sweep]) once the arrow has
+ * drawn in, so the eye follows them round the corner.
  */
-private fun DrawScope.drawTurnArrow(line: List<Enu>, maneuverAtM: Double, p: ArProjector) {
-  val from = maxOf(CARPET_START_M + 3.0, maneuverAtM - 8.0)
-  val to = maneuverAtM + 10.0
-  val shaft = sliceAlong(line, from, to - 3.0)
-  if (shaft.size < 2) return
-  val pts = densify(shaft, 0.8).mapNotNull { p.project(it, 1.0) }
-  if (pts.size < 2) return
-  val path = Path().apply {
-    moveTo(pts[0].x, pts[0].y)
-    pts.drop(1).forEach { lineTo(it.x, it.y) }
+private fun DrawScope.drawTurnChevrons(line: List<Enu>, maneuverAtM: Double, p: ArProjector, grow: Float, sweep: Float?) {
+  val angle = turnAngleDeg(line, maneuverAtM)
+  if (abs(angle) < 25.0) return
+  // Fade in from 160 m, full from 110 m.
+  val reach = ((TURN_BOARDS_FROM_M - maneuverAtM) / 50.0).coerceIn(0.0, 1.0).toFloat()
+  val count = 3
+  for (i in 0 until count) {
+    val at = maneuverAtM + 5.0 + i * 4.0
+    val (c, dir) = pointAndDirectionAt(line, at) ?: return
+    val up = Enu(0.0, 0.0, 1.0)
+    val mid = c + up * 1.3
+    val top = p.project(mid - dir * 0.7 + up * 0.65, 1.0) ?: continue
+    val tip = p.project(mid + dir * 0.7, 1.0) ?: continue
+    val bottom = p.project(mid - dir * 0.7 - up * 0.65, 1.0) ?: continue
+    val post = p.project(c, 1.0) ?: continue
+    val ppm = p.pixelsPerMetreAt(tip.depth)
+    // Too small to read, or squashed edge-on: skip rather than draw a smudge.
+    if (kotlin.math.hypot((tip.x - top.x).toDouble(), (tip.y - top.y).toDouble()) < 6.dp.toPx()) continue
+    // Each one lights up in turn: [sweep] runs 0-1 over all of them.
+    val lit = sweep?.let { (1f - abs(it * (count + 1) - (i + 1)).coerceIn(0f, 1f)) } ?: 0f
+    val appear = ((grow * (count + 1)) - i).coerceIn(0f, 1f)
+    val a = reach * appear
+    if (a <= 0.01f) continue
+    val w = (ppm * 0.35f).coerceIn(3.dp.toPx(), 26.dp.toPx())
+    val path = Path().apply { moveTo(top.x, top.y); lineTo(tip.x, tip.y); lineTo(bottom.x, bottom.y) }
+    drawLine(Color.White.copy(alpha = 0.55f * a), Offset(post.x, post.y), Offset((top.x + bottom.x) / 2f, maxOf(top.y, bottom.y)), (w * 0.18f).coerceAtLeast(1.5f))
+    drawPath(path, ArrowEdge.copy(alpha = 0.9f * a), style = Stroke(w + 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val fill = lerpColor(CarpetBlue, Color.White, 0.55f + 0.45f * lit)
+    drawPath(path, fill.copy(alpha = a), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
   }
-  val w = (p.pixelsPerMetreAt(pts.last().depth) * 0.7f).coerceIn(4f, 60f)
-  drawPath(path, Color.White.copy(alpha = 0.95f), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
-  pointAndDirectionAt(line, to - 3.0)?.let { (c, dir) ->
-    val nrm = Enu(-dir.y, dir.x)
-    val tip = p.project(c + dir * 3.0, 1.0)
-    val l = p.project(c + nrm * 1.2, 1.0)
-    val r = p.project(c - nrm * 1.2, 1.0)
-    if (tip != null && l != null && r != null) {
-      drawPath(Path().apply { moveTo(l.x, l.y); lineTo(tip.x, tip.y); lineTo(r.x, r.y); close() }, Color.White)
-    }
-  }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float) =
+    Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
+
+/**
+ * A soft band of brighter blue moving away from the car along the carpet ([t] 0-1 of the way):
+ * the carpet reads as "this way" and looks alive without blinking.
+ */
+private fun DrawScope.drawCarpetPulse(line: List<Enu>, p: ArProjector, t: Float, toM: Double) {
+  val start = CARPET_START_M + CARPET_FADE_M
+  if (toM <= start + 6.0) return
+  val at = start + (toM - start) * t
+  val band = densify(sliceAlong(line, at - 3.0, at + 3.0), 0.8)
+  if (band.size < 2) return
+  val (l, r) = ribbonEdges(band, CARPET_HALF_WIDTH_M)
+  val pts = (l + r.reversed()).map { p.project(it, 1.0) }
+  if (pts.any { it == null }) return
+  // Strongest halfway, gone at both ends.
+  val a = sin(Math.PI * t).toFloat().coerceIn(0f, 1f) * 0.35f
+  drawPath(
+      Path().apply {
+        moveTo(pts[0]!!.x, pts[0]!!.y)
+        for (i in 1 until pts.size) lineTo(pts[i]!!.x, pts[i]!!.y)
+        close()
+      },
+      Color.White.copy(alpha = a),
+  )
 }
 
 /**
@@ -664,19 +794,21 @@ private fun DrawScope.drawTurnArrow(line: List<Enu>, maneuverAtM: Double, p: ArP
  * to the road. Flat paint at 100 m is a few pixels tall and reads as a line on the horizon; a
  * sign stays readable from far away and still shows exactly which corner it is.
  */
-private fun DrawScope.drawTurnSign(line: List<Enu>, maneuverAtM: Double, p: ArProjector) {
+private fun DrawScope.drawTurnSign(line: List<Enu>, maneuverAtM: Double, p: ArProjector, pop: Float = 1f) {
+  if (pop <= 0.01f) return
   val corner = pointAndDirectionAt(line, maneuverAtM)?.first ?: return
   val angle = turnAngleDeg(line, maneuverAtM)
   if (abs(angle) < 12.0) return
   val foot = p.project(corner, 1.0) ?: return
   val top = p.project(corner + Enu(0.0, 0.0, 3.2), 1.0) ?: return
-  val side = (p.pixelsPerMetreAt(foot.depth) * 2.2f).coerceIn(48.dp.toPx(), 104.dp.toPx())
+  // Pops up out of the post when it first appears (a little overshoot, then settles).
+  val side = (p.pixelsPerMetreAt(foot.depth) * 2.2f).coerceIn(48.dp.toPx(), 104.dp.toPx()) * pop.coerceAtLeast(0.05f)
   // Tile centre: above the post, nudged so it stays on screen.
   val half = side / 2f
   val cx = top.x.coerceIn(half + 8f, size.width - half - 8f)
   val cy = (top.y - half).coerceIn(half + 8f, size.height - half - 8f)
   // Fade in from 300 m, full from 200 m.
-  val alpha = ((300.0 - maneuverAtM) / 100.0).coerceIn(0.0, 1.0).toFloat()
+  val alpha = ((300.0 - maneuverAtM) / 100.0).coerceIn(0.0, 1.0).toFloat() * pop.coerceIn(0f, 1f)
   drawLine(Color.White.copy(alpha = 0.85f * alpha), Offset(cx, cy + half), Offset(foot.x, foot.y), 2.5.dp.toPx(), cap = StrokeCap.Round)
   drawCircle(Color.White.copy(alpha = alpha), radius = 3.5.dp.toPx(), center = Offset(foot.x, foot.y))
   val corner2 = androidx.compose.ui.geometry.CornerRadius(side * 0.22f)

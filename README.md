@@ -73,6 +73,16 @@ What works today:
   the bottom; a side column in landscape), so nothing overlaps.
   The car always sits in the clear band above the low arrival card; if you pan the map while
   driving, it follows the car again after 10 s.
+- The next turn painted on the map (`ui/ManeuverArrow.kt`): a white arrow with a dark edge
+  that follows the real road through the junction, in along your road and out along the one you
+  take. It draws itself into the junction when the turn comes up, and in the last 300 m a soft
+  light runs along it into the new road every couple of seconds.
+- Turns driven like a car: on the route the puck and the camera follow the road with its corners
+  rounded (tighter in town, wider at speed), so they swing through a junction instead of
+  pivoting on the route line's corner.
+- Day and night map (Settings › Map colours: Auto, Day, Night). Auto switches to the dark
+  `style/drivr-style-night.json` from just after sunset to just before sunrise where the car is
+  (sun position worked out on the phone, no network).
 - Lane guidance banner: maneuver, distance, and a lane strip drawn like the carriageway (dashed
   dividers, painted arrows from OSM `turn:lanes`, lanes to use highlighted).
 - Route planner: **Route** on the start screen (or on a place, or a long-press on the map) opens
@@ -131,6 +141,10 @@ What works today:
     are rounded like a real turn.
   - `ArDriveSimulationTest` renders a drive (straight, curve, turn, queue; clear, rain, low sun)
     and measures where the carpet lands against where the road really is.
+  - At the turn: three upright chevron boards stand along the new road (like the boards on a
+    sharp bend; paint on the road is too flat to read from a car), coming up one by one and then
+    lighting up one after another into the turn. The sign pops up when it appears, a soft light
+    runs away along the carpet, and the whole overlay fades in instead of popping on.
   - The carpet starts 7 m ahead (closer is hidden by the dashboard) and fades in, stops just past
     the turn, and is drawn only when it can be right: nothing when the camera is aimed at the
     dashboard or the sky, GPS is weak, or the route isn't in front of the camera.
