@@ -24,6 +24,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Build APK
+        # Routing servers (own Valhalla / Stadia Maps), see routing/README.md. Empty = FOSSGIS only.
+        env:
+          DRIVR_ROUTING_URLS: ${{ secrets.DRIVR_ROUTING_URLS }}
         run: ./gradlew assembleDebug --console=plain
       - name: Unit and screenshot tests
         run: ./gradlew verifyPaparazziDebug --console=plain

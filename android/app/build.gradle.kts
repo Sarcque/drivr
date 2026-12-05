@@ -1,3 +1,14 @@
+import java.util.Properties
+
+/** Routing servers from local.properties (not in git) or the environment; empty = FOSSGIS only. */
+fun routingUrls(): String {
+    val local = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+    }
+    return (local.getProperty("drivr.routingUrls") ?: System.getenv("DRIVR_ROUTING_URLS") ?: "")
+        .replace("\\", "").replace("\"", "").trim()
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -15,10 +26,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Everything is free and open: no API keys anywhere.
-        // Routing: public FOSSGIS Valhalla (fair use, no SLA). Point this at your own
-        // Valhalla instance (docker run ghcr.io/valhalla/valhalla) for real use.
-        buildConfigField("String", "VALHALLA_URL", "\"https://valhalla1.openstreetmap.de/route\"")
+        // Routing: Valhalla servers in order of preference, comma separated. Set
+        // drivr.routingUrls in local.properties (or DRIVR_ROUTING_URLS in CI) to your own server
+        // (see routing/ in the repo) or Stadia Maps (https://api.stadiamaps.com/route/v1?api_key=...).
+        // The free FOSSGIS demo server is always added as the last resort (RoutingConfig).
+        buildConfigField("String", "ROUTING_URLS", "\"${routingUrls()}\"")
     }
 
     buildTypes {

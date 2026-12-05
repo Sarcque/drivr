@@ -1,0 +1,38 @@
+# Drivr's own routing server: Valhalla on OpenStreetMap data for the Netherlands, Belgium,
+# Luxembourg and Germany, behind HTTPS. See README.md in this folder.
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    volumes:
+      - ./data:/custom_files
+    environment:
+      # The merged extract made by update-osm.sh; a changed file is rebuilt on restart.
+      - use_tiles_ignore_pbf=False
+      - build_admins=True        # driving side, border-crossing penalties
+      - build_time_zones=True    # time-dependent routing
+      - build_elevation=False
+      - build_tar=True           # fast start after a reboot
+      - server_threads=4         # lower if the tile build gets killed for lack of memory
+      - use_default_speeds_config=True
+    # Only Caddy talks to Valhalla; the outside world gets HTTPS on 443.
+    expose:
+      - "8002"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - ROUTING_DOMAIN=${ROUTING_DOMAIN:?set ROUTING_DOMAIN in .env}
+      - ROUTING_TOKEN=${ROUTING_TOKEN:?set ROUTING_TOKEN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - valhalla
+
+volumes:
+  caddy_data:
