@@ -1,5 +1,6 @@
 package app.drivr.location
 
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -20,6 +21,11 @@ import kotlin.math.sqrt
 class FixFilter(
     /** How hard a car can change speed, m/s². Higher follows faster, lower smooths more. */
     private val accelNoise: Double = 3.0,
+    /**
+     * The same, when the motion sensors said how the car turned and sped up between fixes
+     * ([InertialNav]): what's left to guess is much smaller, so the track is smoother.
+     */
+    private val accelNoiseWithSensors: Double = 1.2,
 ) {
   private var frame: LocalFrame? = null
   private val x = Axis()
@@ -43,8 +49,16 @@ class FixFilter(
     rejectedInRow = 0
   }
 
-  /** The cleaned-up fix, or null when [raw] is dropped. */
-  fun accept(raw: Fix): Fix? {
+  /** When the previous accepted fix was taken (elapsedRealtime ms), for asking the sensors what happened since. */
+  val lastFixTimeMs: Long
+    get() = lastTimeMs
+
+  /**
+   * The cleaned-up fix, or null when [raw] is dropped. [motion]: how the car turned and changed
+   * speed since [lastFixTimeMs], from the motion sensors; then the prediction follows the curve
+   * instead of a straight line.
+   */
+  fun accept(raw: Fix, motion: InertialNav.Motion? = null): Fix? {
     if (raw.timeMs <= lastTimeMs) return null
     if (!raw.lat.isFinite() || !raw.lon.isFinite() || (raw.lat == 0.0 && raw.lon == 0.0)) return null
     val acc = raw.accuracyM.takeIf { it.isFinite() && it > 0 } ?: 30.0
@@ -59,8 +73,23 @@ class FixFilter(
     val dt = ((raw.timeMs - lastTimeMs) / 1000.0).coerceIn(0.0, 30.0)
     val mx = f.x(raw.lon)
     val my = f.y(raw.lat)
-    x.predict(dt, accelNoise)
-    y.predict(dt, accelNoise)
+    val speedNow = sqrt(x.v * x.v + y.v * y.v)
+    if (motion != null && speedNow >= 2.0 && dt > 0) {
+      // Turn the velocity by what the gyro measured, change its size by what the accelerometer
+      // measured, and move along the chord of that arc.
+      val endSpeed = (speedNow + (motion.dSpeedMps ?: 0.0)).coerceAtLeast(0.0)
+      val scale = endSpeed / speedNow
+      val (ex, ey) = InertialNav.rotate(x.v, y.v, motion.turnDeg)
+      val (mx0, my0) = InertialNav.rotate(x.v, y.v, motion.turnDeg / 2)
+      val half = Math.toRadians(motion.turnDeg / 2)
+      val chord = if (abs(half) < 1e-6) 1.0 else sin(half) / half
+      val avg = (1 + scale) / 2 * chord
+      x.predictWith(dt, accelNoiseWithSensors, mx0 * avg * dt, ex * scale)
+      y.predictWith(dt, accelNoiseWithSensors, my0 * avg * dt, ey * scale)
+    } else {
+      x.predict(dt, accelNoise)
+      y.predict(dt, accelNoise)
+    }
     val dx = mx - x.p
     val dy = my - y.p
     val miss = sqrt(dx * dx + dy * dy)
@@ -175,6 +204,15 @@ class FixFilter(
       val npv = pv + dt * vv + q * dt * dt * dt / 2
       val nvv = vv + q * dt * dt
       pp = npp; pv = npv; vv = nvv
+    }
+
+    /** Like [predict], but the move and the new velocity come from the motion sensors. */
+    fun predictWith(dt: Double, accel: Double, move: Double, vEnd: Double) {
+      val vOld = v
+      v = move / dt
+      predict(dt, accel)
+      saved[1] = vOld
+      v = vEnd
     }
 
     fun undoPredict() {

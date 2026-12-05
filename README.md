@@ -48,6 +48,17 @@ What works today:
   on along the route through tunnels, and a 60 fps animator that draws the car where it is *now*
   (dead reckoning between fixes, along the route line) for both the puck and the camera. A
   simulated noisy drive (`LocationPipelineTest`) checks it: mean error 61 m → 6.5 m, no jumps.
+- Sensor fusion (`InertialNav`): the gyroscope, accelerometer and vibration help GPS, like a car
+  navigator's dead reckoning. The filter predicts along the curve the gyro measured; tunnels are
+  bridged at the speed the accelerometer measures (a queue in the tunnel stops the car on the map
+  too, and there is no 2-minute limit); with no route, the car keeps moving on gyro heading and
+  speed for up to 60 s without GPS; off a route the arrow follows its curve between fixes. The
+  phone's forward axis in its holder, the gyro bias and the "standing still" vibration level are
+  learned from GPS during each drive, so any mount works. Phones without a gyro keep the GPS-only
+  behaviour. `SensorFusionDriveTest` replays simulated drives (2.5 km tunnel with 45 s queue: mean
+  error 1.35 km → 16 m; 25 s without GPS round a corner, no route: 108 m → 6 m). A recorded trip
+  (which now includes the motion sensors) replays with
+  `DRIVR_TRIP=/path/trip.jsonl ./gradlew testDebugUnitTest --rerun --tests '*replayRecordedTrip'`.
 - Stable at motorway speed: the navigation core gets fixes map-matched onto the route
   (`RouteMatcher`; a stray fix is ridden out, the real position only goes through after ~3 s off
   the route), the next instruction comes as soon as the car is on a later step (not only inside

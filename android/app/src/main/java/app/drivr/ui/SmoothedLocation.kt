@@ -46,7 +46,9 @@ fun rememberSmoothedLocation(ui: NavigationUiState): State<UserLocation?> {
     while (true) {
       withFrameMillis {
         // Frame time is on System.nanoTime, like the fix arrival times above.
-        val pose = animator.frame(System.nanoTime() / 1_000_000) ?: return@withFrameMillis
+        val pose =
+            animator.frame(System.nanoTime() / 1_000_000, app.drivr.location.DrivrLocationProvider.liveTurnRateDegPerS)
+                ?: return@withFrameMillis
         val base = latest.value ?: out.value ?: return@withFrameMillis
         val prev = out.value
         val bearing = pose.bearingDeg?.let { CourseOverGround(it.roundToUShort(), null) } ?: base.courseOverGround
