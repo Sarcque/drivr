@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drivr · See the road before you drive it</title>
+<meta name="description" content="Drivr is a navigation app for Android that draws every lane, every arrow and exactly which one to be in, from OpenStreetMap lane data. Free and open, no account, no API keys.">
+<meta name="theme-color" content="#0E1114">
+<meta property="og:title" content="Drivr · See the road before you drive it">
+<meta property="og:description" content="Lane-level navigation for Android, built on OpenStreetMap. Live traffic, AR guidance on the real road, “Hey Drivr” voice commands.">
+<meta property="og:image" content="assets/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/media/hero-a1.jpg" as="image">
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Drivr, back to top">
+    <svg class="brand-mark" viewBox="20 22 68 68" aria-hidden="true"><rect x="20" y="22" width="68" height="68" rx="16" fill="#161A1F"/><path fill="#3A4048" d="M44,26 L64,26 L84,86 L24,86 Z"/><path fill="#F2F0EA" d="M53,30 L55,30 L56,40 L52,40 Z"/><path fill="#F2F0EA" d="M52,48 L56,48 L57.5,62 L50.5,62 Z"/><path fill="#2F8CFF" d="M54,64 L64,78 L58,78 L58,86 L50,86 L50,78 L44,78 Z"/></svg>
+    <span>Drivr</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#lanes" data-i18n="nav_lanes">Lanes</a>
+    <a href="#ar" data-i18n="nav_ar">AR</a>
+    <a href="#traffic" data-i18n="nav_traffic">Traffic</a>
+    <a href="#voice" data-i18n="nav_voice">Voice</a>
+    <a href="#open" data-i18n="nav_open">Open</a>
+  </nav>
+  <div class="nav-end">
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="nl" aria-pressed="false">NL</button>
+    </div>
+    <a class="sign sign-sm" href="https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk" download>
+      <span data-i18n="nav_dl">Download</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- km 0 · Lijsterlaan -->
+<section class="hero" id="top" data-km="0" data-place="Lijsterlaan, Apeldoorn">
+  <div class="hero-media" aria-hidden="true">
+    <video class="lazyvid" muted loop playsinline preload="none" poster="assets/media/hero-a1.jpg" data-src="assets/media/hero-a1.mp4" data-eager></video>
+  </div>
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="hero-inner wrap">
+    <p class="kicker hero-kick"><span class="shield a">A1</span><span data-i18n="hero_kicker">Navigation for Android, built on OpenStreetMap</span></p>
+    <h1 class="hero-title" aria-label="See the road before you drive it." data-i18n-aria="hero_title_aria">
+      <span class="ln"><span data-i18n="hero_t1">See the road</span></span>
+      <span class="ln"><span data-i18n="hero_t2">before you</span></span>
+      <span class="ln"><span><em data-i18n="hero_t3">drive it.</em></span></span>
+    </h1>
+    <p class="hero-sub" data-i18n="hero_sub">Drivr draws every lane, every arrow and the one you should be in, straight from OpenStreetMap lane data. Free and open. No account, no API keys.</p>
+    <div class="hero-cta">
+      <a class="sign" href="https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk" download>
+        <span class="sign-body">
+          <span class="sign-top" data-i18n="cta_top">Download for Android</span>
+          <span class="sign-bot">APK · 104 MB · Android 8+</span>
+        </span>
+        <svg class="sign-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+      </a>
+      <button class="ghost" type="button" data-film>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+        <span data-i18n="cta_film">Watch the drive</span><span class="dim">1:24</span>
+      </button>
+    </div>
+  </div>
+  <div class="hero-lanes" aria-hidden="true">
+    <div class="lanestrip bl">
+      <span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span class="go"><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span class="go"><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span>
+    </div>
+  </div>
+</section>
+
+<!-- km 0,4 · OSM -->
+<section class="sec osm" data-km="0.4" data-place="Merellaan, Apeldoorn">
+  <div class="wrap grid-osm">
+    <div class="copy">
+      <p class="post rv"><b>Apeldoorn</b><span>0,4</span></p>
+      <h2 class="rv" data-i18n="osm_h">The map looks like the street you’re on.</h2>
+      <p class="lead rv" data-i18n="osm_p">Every street, building and lane comes from OpenStreetMap. The surroundings stay quiet, so the one blue line that matters is the first thing you see.</p>
+      <dl class="facts rv">
+        <div><dt data-i18n="osm_f1k">Lanes read from</dt><dd><code>lanes</code> · <code>turn:lanes</code></dd></div>
+        <div><dt data-i18n="osm_f2k">Map data</dt><dd>OpenStreetMap, ODbL</dd></div>
+        <div><dt data-i18n="osm_f3k">Camera</dt><dd data-i18n="osm_f3v">60° pitch, zooms out with speed</dd></div>
+      </dl>
+    </div>
+    <figure class="frame frame-wide rv">
+      <video class="lazyvid" muted loop playsinline preload="none" poster="assets/media/town.jpg" data-src="assets/media/town.mp4"></video>
+      <figcaption data-i18n="osm_cap">Apeldoorn, rendered from OSM buildings and streets.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- km 25 · traffic -->
+<section class="sec traffic" id="traffic" data-km="25" data-place="A1 near Stroe">
+  <div class="wrap">
+    <div class="head-row">
+      <p class="post rv"><b>A1</b><span>25,2</span></p>
+      <h2 class="rv" data-i18n="tr_h">Traffic, marked on your lane.</h2>
+      <p class="lead rv" data-i18n="tr_p">Jams, accidents and closures come live from NDW, the Dutch road authority’s open feed. Drivr ranks routes with them before you leave and offers a faster one when the road ahead changes.</p>
+    </div>
+    <div class="traffic-grid">
+      <figure class="frame frame-wide rv">
+        <video class="lazyvid" muted loop playsinline preload="none" poster="assets/media/traffic.jpg" data-src="assets/media/traffic.mp4"></video>
+        <figcaption data-i18n="tr_cap">Slow traffic near Stroe: the delay, and the jam on your lane.</figcaption>
+      </figure>
+      <div class="phones-pair">
+        <figure class="phone rv" style="--d:.05s"><img src="assets/screens/rush-hour.webp" width="449" height="1000" loading="lazy" alt="Route choice at rush hour: three routes with travel time including traffic"></figure>
+        <figure class="phone rv up" style="--d:.15s"><img src="assets/screens/faster-offer.webp" width="449" height="1000" loading="lazy" alt="Faster route offer while driving: saves 11 minutes, keep route or switch"></figure>
+      </div>
+    </div>
+    <ul class="ticks rv">
+      <li><b data-i18n="tr_t1k">Three routes</b> <span data-i18n="tr_t1v">ranked with live traffic at the start</span></li>
+      <li><b data-i18n="tr_t2k">Faster route</b> <span data-i18n="tr_t2v">offered while driving, never switched for you</span></li>
+      <li><b data-i18n="tr_t3k">Jam countdown</b> <span data-i18n="tr_t3v">metres to go and minutes lost</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- km 31 · Hoevelaken -->
+<section class="sec junction" data-km="31" data-place="Knooppunt Hoevelaken">
+  <div class="junction-media">
+    <video class="lazyvid" muted loop playsinline preload="none" poster="assets/media/hoevelaken.jpg" data-src="assets/media/hoevelaken.mp4"></video>
+  </div>
+  <div class="wrap junction-copy">
+    <p class="post rv"><b>A1</b><span>31,0</span></p>
+    <h2 class="rv" data-i18n="jn_h">Four lanes. Two directions. No guessing.</h2>
+    <p class="lead rv" data-i18n="jn_p">At Knooppunt Hoevelaken the right two lanes peel off to the A28. Drivr lights up the left two, and the junction view shows the split before you reach it.</p>
+  </div>
+</section>
+
+<!-- km 49 · lanes simulator -->
+<section class="lanes" id="lanes" data-km="49" data-place="A1 · exit 11 Baarn">
+  <div class="lanes-sticky">
+    <div class="wrap lanes-grid">
+      <div class="lanes-copy">
+        <p class="post"><b>A1</b><span>49,0</span></p>
+        <h2 data-i18n="ln_h">Lanes, not lines.</h2>
+        <ol class="steps">
+          <li class="on"><b class="mono">1.5 km</b><p data-i18n="ln_s1">Drivr counts the worst-case lane changes to your exit and starts early. Here: move right now, up to four lanes.</p></li>
+          <li><b class="mono">800 m</b><p data-i18n="ln_s2">The lane strip is drawn like the carriageway itself, with the lane you’re in underlined.</p></li>
+          <li><b class="mono">300 m</b><p data-i18n="ln_s3">Once you’re in the right lane the banner calms down. Nothing to do but follow the blue.</p></li>
+          <li><b class="mono" data-i18n="ln_s4k">Exit 11</b><p data-i18n="ln_s4">Baarn, Eembrugge. Taken.</p></li>
+        </ol>
+      </div>
+      <div class="sim" aria-hidden="true">
+        <div class="banner">
+          <div class="banner-top">
+            <svg class="banner-icon" viewBox="0 0 48 48"><path d="M14 44V20c0-4 3-7 7-7h13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M30 5l10 8-10 8z" fill="#fff"/><path d="M8 44V6" stroke="#fff" stroke-width="2.5" opacity=".9"/></svg>
+            <div>
+              <div class="banner-dist" id="simDist">1.5 km</div>
+              <div class="banner-man" data-i18n="ln_man">Take the exit</div>
+              <div class="banner-sub" data-i18n="ln_dest">Exit 11: Baarn, Eembrugge</div>
+            </div>
+          </div>
+          <div class="banner-lanes">
+            <div class="bl" id="simLanes">
+              <span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span><svg viewBox="0 0 16 30"><path d="M8 29V8" stroke="#fff" stroke-width="2.6"/><path d="M2.5 10 8 2l5.5 8z" fill="#fff"/></svg></span><span class="exit"><svg viewBox="0 0 16 30"><path d="M5 29V18c0-4 2-7 6-10" stroke="#fff" stroke-width="2.6" fill="none"/><path d="M7.5 5.5 15 2l-1 8.2z" fill="#fff"/></svg></span>
+            </div>
+            <div class="banner-hint" id="simHint">Move right now · up to 4 lanes</div>
+          </div>
+        </div>
+        <svg class="road" viewBox="0 0 360 560" preserveAspectRatio="xMidYMax slice">
+          <defs>
+            <linearGradient id="fadeTop" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+              <stop offset=".35" stop-color="#fff" stop-opacity="1"/>
+            </linearGradient>
+            <mask id="m"><rect width="360" height="560" fill="url(#fadeTop)"/></mask>
+            <linearGradient id="carpetG" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stop-color="#2F8CFF"/>
+              <stop offset="1" stop-color="#1F6BFF"/>
+            </linearGradient>
+          </defs>
+          <g mask="url(#m)">
+            <rect x="0" y="0" width="360" height="560" fill="#1A1F25"/>
+            <rect x="40" y="0" width="280" height="560" fill="#2A3038"/>
+            <path d="M40 0V560M320 0V560" stroke="#F2F0EA" stroke-width="3"/>
+            <g class="dashes" id="simDash" stroke="#F2F0EA" stroke-width="2.5" stroke-dasharray="22 34">
+              <path d="M96 -120V680"/><path d="M152 -120V680"/><path d="M208 -120V680"/><path d="M264 -120V680"/>
+            </g>
+            <g id="simRamp">
+              <rect x="265.5" y="-700" width="70" height="1020" fill="#1A1F25"/>
+              <path d="M292 330 C292 250 330 190 430 120" stroke="#2A3038" stroke-width="56" fill="none"/>
+              <rect x="264" y="320" width="56" height="14" fill="#2A3038"/>
+              <path d="M264 -700V320" stroke="#F2F0EA" stroke-width="3"/>
+              <path d="M264 322 C266 262 296 214 392 148" stroke="#F2F0EA" stroke-width="3" fill="none"/>
+              <path d="M320 334 C320 270 360 222 460 158" stroke="#F2F0EA" stroke-width="3" fill="none"/>
+              <path d="M268 250 L282 228 M268 214 L276 200" stroke="#F2F0EA" stroke-width="3" opacity=".5"/>
+            </g>
+            <path id="simCarpet" d="" stroke="url(#carpetG)" stroke-width="40" stroke-linecap="round" fill="none" opacity=".92"/>
+            <g id="simCar"><circle r="26" fill="#2F8CFF" opacity=".18"/><path d="M0 -16 L13 12 L0 5 L-13 12 Z" fill="#fff"/></g>
+          </g>
+        </svg>
+        <div class="sim-chrome">
+          <div class="speed"><span class="limit">100</span><span class="mono" id="simSpeed">96</span><small>km/h</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="lanes-progress" aria-hidden="true"><i id="simProg"></i></div>
+  </div>
+</section>
+
+<!-- km 49 · AR -->
+<section class="sec ar" id="ar" data-km="49.6" data-place="Exit 11 · Baarn">
+  <div class="wrap">
+    <div class="head-row">
+      <p class="post rv"><b>A1</b><span>49,6</span></p>
+      <h2 class="rv" data-i18n="ar_h">The blue carpet, on the real road.</h2>
+      <p class="lead rv" data-i18n="ar_p">Put the phone in a holder and Drivr lays the route over the camera image, locked to the lane lines it finds a few metres ahead. It is only drawn when it can be right: not when the camera sees the dashboard, not when GPS is weak.</p>
+    </div>
+  </div>
+  <div class="ar-rail" id="arRail">
+    <div class="ar-sticky">
+    <div class="ar-track" id="arTrack">
+      <figure class="phone"><img src="assets/screens/ar-sun.webp" width="450" height="1000" loading="lazy" alt="AR view on a curve with low sun and a car ahead"><figcaption data-i18n="ar_c1">Low sun, car ahead</figcaption></figure>
+      <figure class="phone"><img src="assets/screens/ar-turn.webp" width="450" height="1000" loading="lazy" alt="AR view: right turn in 300 metres"><figcaption data-i18n="ar_c2">Right turn in 300 m</figcaption></figure>
+      <figure class="phone"><img src="assets/screens/ar-turn-close.webp" width="450" height="1000" loading="lazy" alt="AR view: right turn in 20 metres with a large arrow"><figcaption data-i18n="ar_c3">20 m, the arrow grows</figcaption></figure>
+      <figure class="phone"><img src="assets/screens/ar-rain.webp" width="450" height="1000" loading="lazy" alt="AR view on a straight road in the rain"><figcaption data-i18n="ar_c4">Straight, in the rain</figcaption></figure>
+      <figure class="phone"><img src="assets/screens/ar-exit.webp" width="450" height="1000" loading="lazy" alt="AR view approaching a motorway exit"><figcaption data-i18n="ar_c5">Approaching the exit</figcaption></figure>
+      <figure class="phone"><img src="assets/screens/ar-wrong-way.webp" width="450" height="1000" loading="lazy" alt="Wrong way warning: red banner and U-turn sign"><figcaption data-i18n="ar_c6">Wrong way: red, at once</figcaption></figure>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- km 51 · sensor fusion -->
+<section class="sec fusion" data-km="51.5" data-place="Tunnels and city canyons">
+  <div class="wrap grid-fusion">
+    <div class="copy">
+      <p class="post rv"><b>Tunnel</b><span>51,5</span></p>
+      <h2 class="rv" data-i18n="fu_h">Still moving when GPS stops.</h2>
+      <p class="lead rv" data-i18n="fu_p">In a tunnel the gyroscope and accelerometer take over, the way a car’s own navigator does. Drivr learns how your phone sits in its holder during the drive, so any mount works.</p>
+    </div>
+    <div class="tunnel rv" id="tunnel" aria-hidden="true">
+      <svg viewBox="0 0 640 200">
+        <defs>
+          <pattern id="tarch" width="22" height="200" patternUnits="userSpaceOnUse"><path d="M0 0V200" stroke="#2A3038" stroke-width="2"/></pattern>
+        </defs>
+        <rect x="0" y="118" width="640" height="44" fill="#2A3038"/>
+        <path d="M0 140H640" stroke="#F2F0EA" stroke-width="2" stroke-dasharray="14 18" opacity=".6"/>
+        <path d="M170 162V82a40 40 0 0 1 40-40h220a40 40 0 0 1 40 40v80" fill="#0B0E11" stroke="#3A4048" stroke-width="2"/>
+        <rect x="172" y="44" width="296" height="74" fill="url(#tarch)" opacity=".6"/>
+        <rect x="170" y="118" width="300" height="44" fill="#1E242B"/>
+        <path d="M170 140H470" stroke="#F2F0EA" stroke-width="2" stroke-dasharray="14 18" opacity=".35"/>
+        <text x="320" y="96" text-anchor="middle" class="t-lbl" data-i18n="fu_tunnel">2.5 km tunnel · 45 s queue</text>
+        <g id="ghost"><circle r="9" fill="none" stroke="#8A929C" stroke-width="2" stroke-dasharray="3 3"/><text y="-16" text-anchor="middle" class="t-sm">GPS</text></g>
+        <g id="fused"><circle r="16" fill="#2F8CFF" opacity=".2"/><path d="M14 0 L-10 -11 L-5 0 L-10 11 Z" fill="#fff"/></g>
+        <text x="16" y="190" class="t-sm" id="signalTxt">GPS ●●●●</text>
+      </svg>
+    </div>
+    <div class="stats">
+      <div class="stat rv"><div class="big"><span class="was">1.35 km</span><span class="arrow">→</span><span class="now">16 m</span></div><p data-i18n="fu_s1">mean position error, 2.5 km tunnel with a 45 s queue</p></div>
+      <div class="stat rv" style="--d:.1s"><div class="big"><span class="was">108 m</span><span class="arrow">→</span><span class="now">6 m</span></div><p data-i18n="fu_s2">25 s without GPS round a corner, no route</p></div>
+      <div class="stat rv" style="--d:.2s"><div class="big"><span class="was">61 m</span><span class="arrow">→</span><span class="now">6.5 m</span></div><p data-i18n="fu_s3">noisy city drive, no jumps</p></div>
+      <p class="fine rv" data-i18n="fu_src">Measured on simulated drives in the app’s test suite.</p>
+    </div>
+  </div>
+</section>
+
+<!-- km 54 · voice -->
+<section class="sec voice" id="voice" data-km="54" data-place="Baarn">
+  <div class="wrap grid-voice">
+    <div class="copy">
+      <p class="post rv"><b>Baarn</b><span>54,0</span></p>
+      <h2 class="rv">“Hey Drivr,”</h2>
+      <p class="say rv" aria-live="off"><span id="sayText">when do I arrive?</span><i class="caret"></i></p>
+      <p class="lead rv" data-i18n="vo_p">Hands on the wheel. Speech is recognised on the phone and never sent anywhere. In English, Dutch, German, French and Spanish, whichever language Drivr is in.</p>
+      <ul class="langs rv" id="langs">
+        <li data-l="en">EN</li><li data-l="nl">NL</li><li data-l="de">DE</li><li data-l="fr">FR</li><li data-l="es">ES</li>
+      </ul>
+    </div>
+    <div class="voice-phone rv">
+      <figure class="phone stack" id="voiceStack">
+        <img src="assets/screens/voice-listening.webp" width="449" height="1000" loading="lazy" alt="Drivr listening for a voice command" class="on" data-l="en">
+        <img src="assets/screens/voice-nl.webp" width="449" height="1000" loading="lazy" alt="Voice answer in Dutch: arriving at 10:32, in 34 minutes" data-l="nl">
+        <img src="assets/screens/voice-de.webp" width="449" height="1000" loading="lazy" alt="Voice answer in German with the arrival time" data-l="de">
+        <img src="assets/screens/voice-fr.webp" width="449" height="1000" loading="lazy" alt="French: not understood, with a list of commands to try" data-l="fr">
+        <img src="assets/screens/voice-es.webp" width="449" height="1000" loading="lazy" alt="Spanish: home is not set yet" data-l="es">
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- km 55,6 · roundabout + extras -->
+<section class="sec extras" data-km="55.6" data-place="Bisschopsweg, Baarn">
+  <div class="wrap">
+    <div class="head-row">
+      <p class="post rv"><b>Baarn</b><span>55,6</span></p>
+      <h2 class="rv" data-i18n="ex_h">The rest of the drive, handled.</h2>
+    </div>
+    <div class="extras-grid">
+      <figure class="frame frame-wide ex-round rv">
+        <video class="lazyvid" muted loop playsinline preload="none" poster="assets/media/roundabout.jpg" data-src="assets/media/roundabout.mp4"></video>
+        <figcaption data-i18n="ex_round">Roundabouts counted for you: second exit, Bisschopsweg.</figcaption>
+      </figure>
+      <article class="tile rv"><div class="crop" style="--pos:50% 100%"><img src="assets/screens/camera.webp" loading="lazy" width="449" height="1000" alt="Speed camera in 450 m card above the arrival card"></div><h3 data-i18n="ex_cam">Speed cameras and section checks</h3><p data-i18n="ex_cam_p">From OpenStreetMap, with your average over the section.</p></article>
+      <article class="tile rv" style="--d:.06s"><div class="crop" style="--pos:50% 78%"><img src="assets/screens/fuel.webp" loading="lazy" width="449" height="1000" alt="Fuel stations along the route, in driving order"></div><h3 data-i18n="ex_fuel">Fuel along the route</h3><p data-i18n="ex_fuel_p">In driving order, added as a stop in one tap.</p></article>
+      <article class="tile rv" style="--d:.12s"><div class="crop" style="--pos:50% 100%"><img src="assets/screens/music.webp" loading="lazy" width="449" height="1000" alt="Music controls next to the arrival card"></div><h3 data-i18n="ex_music">Your music, one row</h3><p data-i18n="ex_music_p">Spotify or any player, without leaving the map.</p></article>
+      <article class="tile rv" style="--d:.18s"><div class="crop" style="--pos:50% 100%"><img src="assets/screens/border.webp" loading="lazy" width="449" height="1000" alt="Route choice showing a possible border check on the A3"></div><h3 data-i18n="ex_border">Border checks into Germany</h3><p data-i18n="ex_border_p">From the Autobahn GmbH feed, with a way around.</p></article>
+      <article class="tile rv" style="--d:.24s"><div class="crop" style="--pos:50% 0%"><img src="assets/screens/turns.webp" loading="lazy" width="449" height="1000" alt="Turn list with road shields and lane advice"></div><h3 data-i18n="ex_turns">A turn list that reads like signs</h3><p data-i18n="ex_turns_p">Shields, destinations and “use lanes 4 &amp; 5 of 5”.</p></article>
+      <article class="tile tile-lang rv" style="--d:.3s"><div class="crop crop-cycle" id="langCycle" style="--pos:50% 0%">
+        <img src="assets/screens/lang-nl.webp" loading="lazy" width="449" height="1000" alt="Banner in Dutch: Neem de afrit" class="on">
+        <img src="assets/screens/lang-de.webp" loading="lazy" width="449" height="1000" alt="Banner in German: Ausfahrt nehmen">
+        <img src="assets/screens/lang-fr.webp" loading="lazy" width="449" height="1000" alt="Banner in French: Prenez la sortie">
+        <img src="assets/screens/lang-es.webp" loading="lazy" width="449" height="1000" alt="Banner in Spanish: Toma la salida">
+      </div><h3 data-i18n="ex_lang">Five languages</h3><p data-i18n="ex_lang_p">Menus, banners and the spoken voice follow your phone.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- km 57 · open + arrival -->
+<section class="sec open" id="open" data-km="56.4" data-place="Nachtegaallaan, Baarn">
+  <div class="wrap grid-open">
+    <div class="copy">
+      <p class="post rv"><b>Baarn</b><span>56,4</span></p>
+      <h2 class="rv" data-i18n="op_h">Built only from open parts.</h2>
+      <p class="lead rv" data-i18n="op_p">No paid services and no API keys, so there is no account to make and nothing to sign in to. The source is on GitHub.</p>
+      <a class="textlink rv" href="https://github.com/Sarcque/drivr"><span data-i18n="op_src">Read the source</span> <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="gantry rv" role="table" aria-label="Open components">
+      <div class="g-row" role="row"><span role="cell">MapLibre Native</span><span role="cell" data-i18n="op_r1">Map rendering</span><span role="cell">BSD-2</span></div>
+      <div class="g-row" role="row"><span role="cell">Valhalla</span><span role="cell" data-i18n="op_r2">Routing, lane guidance</span><span role="cell">MIT</span></div>
+      <div class="g-row" role="row"><span role="cell">Ferrostar</span><span role="cell" data-i18n="op_r3">Turn-by-turn</span><span role="cell">BSD-3</span></div>
+      <div class="g-row" role="row"><span role="cell">OpenStreetMap</span><span role="cell" data-i18n="op_r4">Map data, places, cameras</span><span role="cell">ODbL</span></div>
+      <div class="g-row" role="row"><span role="cell">OpenFreeMap</span><span role="cell" data-i18n="op_r5">Vector tiles</span><span role="cell" data-i18n="op_free">free</span></div>
+      <div class="g-row" role="row"><span role="cell">NDW</span><span role="cell" data-i18n="op_r6">Live traffic (NL)</span><span role="cell" data-i18n="op_open">open data</span></div>
+      <div class="g-row" role="row"><span role="cell">Photon</span><span role="cell" data-i18n="op_r7">Search</span><span role="cell">Apache-2.0</span></div>
+      <div class="g-row" role="row"><span role="cell">Vosk</span><span role="cell" data-i18n="op_r8">“Hey Drivr”, on the phone</span><span role="cell">Apache-2.0</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="arrive" id="download" data-km="57" data-place="Nachtegaallaan, Baarn">
+  <div class="arrive-route" aria-hidden="true">
+    <svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice">
+      <path id="tripPath" d="M1130 110 C1080 160 1040 170 990 160 C900 140 860 190 760 205 C640 222 560 250 470 262 C380 274 300 250 230 222 C170 198 120 205 80 250" fill="none" stroke="#2F8CFF" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="1130" cy="110" r="7" fill="#F2F0EA"/>
+      <circle cx="80" cy="250" r="9" fill="#E5484D"/>
+      <text x="1130" y="88" text-anchor="middle" class="t-map">Apeldoorn</text>
+            <text x="80" y="226" text-anchor="middle" class="t-map">Baarn</text>
+    </svg>
+  </div>
+  <div class="wrap arrive-inner">
+    <div class="arrive-card rv">
+      <span class="pin" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4h9l-1.5 3L15 10H8"/></svg></span>
+      <h2 data-i18n="ar_done">You have arrived.</h2>
+      <p class="mono dim">Nachtegaallaan, Baarn · 57 km · 45 min</p>
+    </div>
+    <a class="sign sign-xl rv" href="https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk" download>
+      <span class="sign-body">
+        <span class="sign-top" data-i18n="cta_top">Download for Android</span>
+        <span class="sign-bot">drivr.apk · 104 MB</span>
+      </span>
+      <svg class="sign-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+    </a>
+    <ol class="install rv">
+      <li data-i18n="in_1">Open the downloaded <code>drivr.apk</code> on your phone.</li>
+      <li data-i18n="in_2">Allow your browser to install apps when Android asks.</li>
+      <li data-i18n="in_3">Needs Android 8.0 or newer. Updates come from the same link.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <span data-i18n="ft_r">Routing</span> Valhalla · <span data-i18n="ft_t">Tiles</span> OpenFreeMap · <span data-i18n="ft_tr">Traffic</span> NDW</p>
+    <p><a href="https://github.com/Sarcque/drivr">GitHub</a> · <span data-i18n="ft_film">Video and screens show the app’s own rendering; traffic in the film is simulated.</span></p>
+  </div>
+</footer>
+
+<div class="odo" id="odo" aria-hidden="true">
+  <div class="odo-l"><small data-i18n="odo_arr">ARRIVAL</small><b class="mono">11:57</b></div>
+  <div class="odo-r"><span class="mono" id="odoKm">57 km · 45 min</span><span id="odoPlace">Lijsterlaan, Apeldoorn</span></div>
+  <i class="odo-bar"><i id="odoBar"></i></i>
+</div>
+
+<dialog class="film" id="film">
+  <form method="dialog"><button class="film-x" aria-label="Close" data-i18n-aria="close">×</button></form>
+  <video id="filmVideo" controls playsinline preload="none" poster="assets/media/film-poster.jpg">
+    <source data-src="assets/media/drivr-film.mp4" type="video/mp4">
+    <track kind="captions" srclang="en" label="English" src="assets/media/drivr-film.en.vtt" default>
+  </video>
+</dialog>
+
+<script src="main.js" defer></script>
+</body>
+</html>
