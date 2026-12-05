@@ -140,6 +140,7 @@ class DrivrViewModel(
     private val core: FerrostarCore = AppModule.ferrostarCore,
     private val locationProvider: NavigationLocationProvider = AppModule.locationProvider,
     private val liveLocation: app.drivr.location.DrivrLocationProvider? = AppModule.liveLocation,
+    private val matchedLocation: app.drivr.location.MatchedLocationProvider? = AppModule.matchedLocation,
     private val traffic: TrafficRepository = AppModule.traffic,
     private val placesRepo: PlacesRepository = AppModule.places,
     private val cameraClient: SpeedCameraClient = AppModule.speedCameras,
@@ -281,8 +282,13 @@ class DrivrViewModel(
       super.navigationUiState
           .map { ui -> ui.routeGeometry?.takeIf { ui.isNavigating() } }
           .distinctUntilChanged { a, b -> a === b }
-          .collect { geometry -> liveLocation?.followRoute(geometry?.map { it.lat to it.lng }, geometry) }
+          .collect { geometry ->
+            val points = geometry?.map { it.lat to it.lng }
+            liveLocation?.followRoute(points, geometry)
+            matchedLocation?.followRoute(points, geometry)
+          }
     }
+    watchStepProgress()
     viewModelScope.launch {
       hasLocationPermission
           .flatMapLatest { granted ->
@@ -292,8 +298,42 @@ class DrivrViewModel(
           .collect {
             browsingLocation.value = it
             if (hasLocationPermission.value) liveFix.value = it
-            checkRouteStanding(it)
+            // Off the main thread: it measures the fix against the whole route (long on a long trip).
+            kotlinx.coroutines.withContext(Dispatchers.Default) { checkRouteStanding(it) }
           }
+    }
+  }
+
+  /**
+   * Watchdog for a frozen trip: when the map-matched car is clearly past the end of the current
+   * step and the core hasn't moved on (it missed the end of the step at speed), skip to the next
+   * instruction ourselves. See [app.drivr.nav.StepWatchdog].
+   */
+  private fun watchStepProgress() {
+    val matched = matchedLocation ?: return
+    val watchdog = app.drivr.nav.StepWatchdog()
+    var endFor: Any? = null
+    var endM: Double? = null
+    viewModelScope.launch(Dispatchers.Default) {
+      matched.state.filterNotNull().collect { m ->
+        val nav = core.state.value
+        val trip = nav.tripState as? uniffi.ferrostar.TripState.Navigating ?: return@collect
+        // Matched against this route? (Right after a reroute the matcher may still have the old one.)
+        if (m.routeKey !== super.navigationUiState.value.routeGeometry) return@collect
+        // The last step (arriving) is left to the core.
+        val step = trip.remainingSteps.takeIf { it.size >= 2 }?.first()
+        if (step == null || step.geometry.isEmpty()) return@collect
+        if (endFor !== step) {
+          endFor = step
+          val end = step.geometry.last()
+          endM = matched.progressOf(end.lat, end.lng, m.progressM)
+        }
+        val carM = if (m.onRoute) m.progressM else null
+        if (watchdog.check(step, endM, carM, m.timeMs)) {
+          Log.w(TAG, "Step watchdog: car at ${carM?.toInt()} m, step ended at ${endM?.toInt()} m; advancing")
+          core.advanceToNextStep()
+        }
+      }
     }
   }
 
@@ -381,9 +421,11 @@ class DrivrViewModel(
                 .getOrThrow()
                 .filter { it.geometry.size >= 2 }
         if (routes.isEmpty()) error(L10n.s(R.string.route_none))
-        // Valhalla's times have no live traffic: rank with the NDW jams on each route. Going into
-        // Germany over a checkpoint, also ask for a way around it and for live check reports.
-        val ranked = withBorderChecks(from, waypoints, routes)
+        // Valhalla's times have no live traffic: rank with the NDW jams on each route, and when
+        // even the quickest is stuck in a jam, ask for a way around it. Going into Germany over a
+        // checkpoint, also ask for a way around that and for live check reports.
+        val around = aroundJams(from, waypoints, routes)
+        val ranked = withBorderChecks(from, waypoints, routes + listOfNotNull(around), around)
         beginTrip(ranked, dest, name, simulate, stops)
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -421,10 +463,38 @@ class DrivrViewModel(
    * are short-timed and optional: without them the plain ranking stands. With "always avoid", the
    * route around comes first (and is driven), even when it is slower.
    */
+  /**
+   * When the quickest of [routes] (with live traffic) has a jam or closure worth avoiding, the best
+   * route that skips those stretches; null when there is none, or it can't be had quickly. Valhalla
+   * picks its alternatives without traffic, so they often all share the jammed motorway.
+   */
+  private suspend fun aroundJams(
+      from: UserLocation,
+      waypoints: List<Waypoint>,
+      routes: List<uniffi.ferrostar.Route>,
+      quickest: List<LatLon>? = null,
+  ): uniffi.ferrostar.Route? {
+    val events = traffic.events.value
+    if (events.isEmpty()) return null
+    val geometry = quickest ?: rankRoutes(routes, events).firstOrNull()?.geometry ?: return null
+    val points = app.drivr.traffic.JamDetour.avoidPointsFor(geometry, events)
+    if (points.isEmpty()) return null
+    if (quickest == null) _routeStatus.value = RouteStatus.Loading(L10n.s(R.string.route_checking_traffic))
+    val around =
+        withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) {
+          runCatching { alternatives.around(from, waypoints, points) }
+              .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "No route around the traffic", it) }
+              .getOrNull()
+        }
+    Log.i(TAG, "Around traffic: ${points.size} points excluded, route ${if (around == null) "none" else "${around.distance.toInt()} m"}")
+    return around
+  }
+
   private suspend fun withBorderChecks(
       from: UserLocation,
       waypoints: List<Waypoint>,
       routes: List<uniffi.ferrostar.Route>,
+      aroundJam: uniffi.ferrostar.Route? = null,
   ): List<RouteOption> {
     val st = settingsStore.state.value
     val events = traffic.events.value
@@ -436,7 +506,7 @@ class DrivrViewModel(
         if (st.alwaysAvoidChecks)
             BorderChecks.motorways(routes.flatMap { r -> r.steps.flatMap { listOf(it.roadName, RouteChoice.stepRoad(it.roadName, it.instruction, 0.0).name) } })
         else emptyList()
-    if (checks.isEmpty() && roads.isEmpty()) return rankRoutes(routes, events)
+    if (checks.isEmpty() && roads.isEmpty()) return rankRoutes(routes, events, aroundJam = aroundJam)
     _routeStatus.value = RouteStatus.Loading(L10n.s(R.string.route_checking_border))
     val live = withTimeoutOrNull(BORDER_REPORTS_TIMEOUT_MS) { borderReports.reports(checks, roads) }
     val controls = live?.controls.orEmpty()
@@ -456,7 +526,7 @@ class DrivrViewModel(
     val avoidingControls = routes.map { 0 } + listOfNotNull(around?.let { controlsToAvoid.size })
     Log.i(TAG, "Checks: border ${checks.joinToString { it.label }}, ${controlsToAvoid.size} reported on route; around: ${around != null}; live: ${live != null}")
     val ranked =
-        rankRoutes(all, events, BorderContext(live?.border, avoiding, controls = controls, avoidingControls = avoidingControls))
+        rankRoutes(all, events, BorderContext(live?.border, avoiding, controls = controls, avoidingControls = avoidingControls), aroundJam)
     val forceAround = (st.alwaysAvoidBorderChecks && checks.isNotEmpty()) || (st.alwaysAvoidChecks && controlsToAvoid.isNotEmpty())
     val aroundOption = ranked.firstOrNull { it.route === around }
     return if (forceAround && aroundOption != null) listOf(aroundOption) + (ranked - aroundOption) else ranked
@@ -536,20 +606,25 @@ class DrivrViewModel(
         (core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating)?.remainingWaypoints?.takeIf { it.isNotEmpty() }
             ?: destination?.let { listOf(it) }
             ?: return
-    val routes =
-        try {
-          alternatives.routes(from, waypoints).filter { it.geometry.size >= 2 }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          Log.w(TAG, "Looking for a faster route failed", e)
-          return
-        }
-    val events = traffic.events.value
     val currentGeometry = remainingGeometry(ui)?.map { LatLon(it.lat, it.lng) } ?: return
+    // Valhalla's usual alternatives, and (at the same time) the best way that skips the jammed
+    // stretches ahead: the alternatives alone often all go through the same jam.
+    val (alts, around) =
+        kotlinx.coroutines.coroutineScope {
+          val alts = async {
+            runCatching { alternatives.routes(from, waypoints).filter { it.geometry.size >= 2 } }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "Looking for a faster route failed", it) }
+                .getOrNull()
+          }
+          val around = async { aroundJams(from, waypoints, emptyList(), quickest = currentGeometry) }
+          alts.await() to around.await()
+        }
+    val routes = alts.orEmpty() + listOfNotNull(around)
+    if (routes.isEmpty()) return
+    val events = traffic.events.value
     val (delay, closures) = RouteChoice.traffic(currentGeometry, events)
     val current = ScoredRoute(progress.durationRemaining, progress.distanceRemaining, delay, closures)
-    val ranked = rankRoutes(routes, events)
+    val ranked = rankRoutes(routes, events, aroundJam = around)
     val best = RouteChoice.betterThan(current, currentGeometry, ranked.map { it to it.score }) { it.geometry } ?: run {
       Log.i(TAG, "No faster route than the current one (${ranked.size} checked)")
       return
@@ -1334,6 +1409,8 @@ class DrivrViewModel(
     private const val CHOICE_VISIBLE_MS = 25_000L
     private const val BORDER_ROUTE_TIMEOUT_MS = 12_000L
     private const val BORDER_REPORTS_TIMEOUT_MS = 6_000L
+    /** The extra request for a way around jams: worth a short wait, never a long one. */
+    private const val JAM_DETOUR_TIMEOUT_MS = 8_000L
     private const val FASTER_ROUTE_VISIBLE_MS = 45_000L
     private const val FASTER_ROUTE_CHECK_EVERY_MS = 4 * 60_000L
     /** Only jams this close count: further ones may clear before we get there. */

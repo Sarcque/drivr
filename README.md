@@ -31,7 +31,15 @@ data. No API keys, no paid services.
 
 What works today:
 
-- MapLibre map with a driving camera (zoom 17.6, 60° pitch, puck in the lower third).
+- MapLibre map with a driving camera (60° pitch, puck in the lower third) whose zoom follows the
+  speed like a car navigator (`ui/DrivingZoom.kt`): 17.6 in town, out to 15.5 at 130 km/h so the
+  map always shows 10+ seconds of road ahead, and in again ~15 s before a turn or exit so the
+  junction is in view. Eased over a couple of seconds; pinching the map turns it off until the
+  camera follows the car again.
+- Trip recorder (Settings › Developer › Record trips, off by default): one file per trip on the
+  phone with every raw GPS fix, the filtered position and what the screen showed (instruction,
+  distance, speed, off-route, zoom), in JSON Lines. **Share last trip** sends it, so a drive that
+  went wrong can be replayed exactly. Nothing leaves the phone unless you share it.
 - Routing through Valhalla with Ferrostar's navigation session: snapping, step advance, rerouting,
   spoken instructions (Android TTS), foreground service.
 - Live position like a car navigator (`location/`): Android's own location services at high
@@ -40,6 +48,13 @@ What works today:
   on along the route through tunnels, and a 60 fps animator that draws the car where it is *now*
   (dead reckoning between fixes, along the route line) for both the puck and the camera. A
   simulated noisy drive (`LocationPipelineTest`) checks it: mean error 61 m → 6.5 m, no jumps.
+- Stable at motorway speed: the navigation core gets fixes map-matched onto the route
+  (`RouteMatcher`; a stray fix is ridden out, the real position only goes through after ~3 s off
+  the route), the next instruction comes as soon as the car is on a later step (not only inside
+  a 30 m window around the junction, which 130 km/h jumps over), a watchdog skips an instruction
+  the car has clearly passed, and new routes are only fetched when the car is really off the
+  route (at most every 8 s). `HighSpeedDriveTest` drives 28 km at 130 km/h with bad GPS: the
+  instruction on screen lagged up to 175 s behind the junction before, now at most 1 s.
 - Early lane changes: the banner counts the worst-case lane changes to the exit lane and starts
   "Move right now · up to 4 lanes" early enough (400 m per change, at most one left in the final
   500 m, plus a heads-up 1.5 km before that on motorways).

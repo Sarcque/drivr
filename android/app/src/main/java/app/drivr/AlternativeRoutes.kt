@@ -1,5 +1,6 @@
 package app.drivr
 
+import app.drivr.traffic.AvoidPoint
 import app.drivr.traffic.BorderChecks
 import app.drivr.traffic.BorderCrossing
 import app.drivr.traffic.BorderInfo
@@ -32,7 +33,34 @@ class AlternativeRoutesClient(private val routing: app.drivr.routing.FailoverRou
       routing.routes(from, waypoints, hedgeAfterMs = 4_000) { body ->
         if (avoid == null) body.put("alternates", 3) else body.put("exclude_polygons", avoid).put("alternates", 0)
       }
+
+  /**
+   * The one best route that doesn't drive through [points] in their direction (Valhalla
+   * `exclude_locations`): the way around jams and closures, see [JamDetour].
+   */
+  suspend fun around(from: UserLocation, waypoints: List<Waypoint>, points: List<AvoidPoint>): Route? =
+      if (points.isEmpty()) null
+      else
+          routing
+              .routes(from, waypoints, hedgeAfterMs = 4_000) { body ->
+                body.put("exclude_locations", excludeLocations(points)).put("alternates", 0)
+              }
+              .firstOrNull { it.geometry.size >= 2 }
 }
+
+/** Valhalla `exclude_locations`: each point only blocks the carriageway in [AvoidPoint.headingDeg]. */
+fun excludeLocations(points: List<AvoidPoint>): JSONArray =
+    JSONArray().apply {
+      for (p in points) {
+        put(
+            JSONObject()
+                .put("lat", p.at.lat)
+                .put("lon", p.at.lon)
+                .put("heading", Math.round(p.headingDeg).toInt() % 360)
+                .put("heading_tolerance", 45)
+                .put("radius", 0))
+      }
+    }
 
 /** A route and how it scores with live traffic right now. */
 data class RouteOption(val route: Route, val score: ScoredRoute) {
@@ -57,7 +85,13 @@ data class BorderContext(
  * and returns them quickest first. A route that goes over a different border crossing is never
  * a duplicate: that is the whole point of offering it.
  */
-fun rankRoutes(routes: List<Route>, events: List<TrafficEvent>, border: BorderContext? = null): List<RouteOption> {
+fun rankRoutes(
+    routes: List<Route>,
+    events: List<TrafficEvent>,
+    border: BorderContext? = null,
+    /** The route asked for around the jams ([JamDetour]), if any. */
+    aroundJam: Route? = null,
+): List<RouteOption> {
   val via = RouteChoice.viaLabels(routes.map { r -> r.steps.map { RouteChoice.stepRoad(it.roadName, it.instruction, it.distance) } })
   val geometries = routes.map { r -> r.geometry.map { LatLon(it.lat, it.lng) } }
   val checks = if (border == null) emptyList() else geometries.map { BorderChecks.checkOn(it) }
@@ -86,7 +120,7 @@ fun rankRoutes(routes: List<Route>, events: List<TrafficEvent>, border: BorderCo
             info = (info ?: BorderInfo(null, liveChecked = border.reports != null)).copy(controlsOnRoute = onRoute, avoidsControls = avoided)
           }
         }
-        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay))
+        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay, aroundJam = r === aroundJam))
       }
   return RouteChoice.distinct(scored.sortedBy { it.score.totalSeconds }, { it.geometry }) { a, b ->
     a.score.border?.crossing?.id == b.score.border?.crossing?.id

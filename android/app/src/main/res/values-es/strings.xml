@@ -194,6 +194,7 @@
     <string name="settings_faster_routes_sub">Si hay un atasco delante, ofrece un camino más rápido. Tú decides; nunca cambia por sí sola</string>
     <string name="route_choice_via">por %1$s</string>
     <string name="route_choice_traffic_delay">%1$s de retraso por tráfico</string>
+    <string name="route_choice_around_jam">Evita el atasco</string>
     <string name="route_choice_closed">Carretera cortada en esta ruta</string>
     <string name="route_choice_fastest">Más rápida</string>
     <string name="route_choice_same_time">Mismo tiempo</string>
@@ -223,6 +224,7 @@
     <string name="ar_locked">Fijado a la carretera</string>
     <string name="ar_no_camera">Cámara no disponible</string>
     <string name="route_checking_border">Comprobando controles fronterizos…</string>
+    <string name="route_checking_traffic">Buscando una ruta que evite el atasco…</string>
     <string name="border_check_delay">Control fronterizo %1$s · +%2$s de espera</string>
     <string name="border_check_reported">Control fronterizo notificado en %1$s</string>
     <string name="border_check_possible">Posible control fronterizo en %1$s · nada notificado</string>
@@ -288,6 +290,10 @@
     <string name="settings_developer">Desarrollador</string>
     <string name="settings_test_drive">Botón de prueba</string>
     <string name="settings_test_drive_sub">Muestra un viaje simulado de Utrecht a Amersfoort en la pantalla de inicio</string>
+    <string name="settings_record_trips">Grabar viajes</string>
+    <string name="settings_record_trips_sub">Guarda en este teléfono el GPS y lo que mostraba Drivr en cada viaje, para compartirlo si algo falló</string>
+    <string name="settings_share_trip">Compartir último viaje</string>
+    <string name="settings_share_trip_none">Aún no hay viajes grabados</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Comandos de voz</string>
     <string name="settings_voice_commands">“Hey Drivr”</string>

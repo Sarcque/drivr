@@ -194,6 +194,7 @@
     <string name="settings_faster_routes_sub">Bij file verderop een snellere weg aanbieden. Jij kiest; er wordt nooit vanzelf gewisseld</string>
     <string name="route_choice_via">via %1$s</string>
     <string name="route_choice_traffic_delay">%1$s vertraging door file</string>
+    <string name="route_choice_around_jam">Om de file heen</string>
     <string name="route_choice_closed">Weg afgesloten op deze route</string>
     <string name="route_choice_fastest">Snelste</string>
     <string name="route_choice_same_time">Even snel</string>
@@ -223,6 +224,7 @@
     <string name="ar_locked">Vast op de weg</string>
     <string name="ar_no_camera">Camera niet beschikbaar</string>
     <string name="route_checking_border">Grenscontroles nagaan…</string>
+    <string name="route_checking_traffic">Route om de file zoeken…</string>
     <string name="border_check_delay">Grenscontrole %1$s · +%2$s wachten</string>
     <string name="border_check_reported">Grenscontrole gemeld bij %1$s</string>
     <string name="border_check_possible">Mogelijk grenscontrole bij %1$s · niets gemeld</string>
@@ -288,6 +290,10 @@
     <string name="settings_developer">Ontwikkelaar</string>
     <string name="settings_test_drive">Testrit-knop</string>
     <string name="settings_test_drive_sub">Toont een gesimuleerde rit van Utrecht naar Amersfoort op het startscherm</string>
+    <string name="settings_record_trips">Ritten opnemen</string>
+    <string name="settings_record_trips_sub">Bewaart per rit de GPS en wat Drivr liet zien op deze telefoon, om te delen als er iets misging</string>
+    <string name="settings_share_trip">Laatste rit delen</string>
+    <string name="settings_share_trip_none">Nog geen rit opgenomen</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Spraakbediening</string>
     <string name="settings_voice_commands">“Hey Drivr”</string>

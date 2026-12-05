@@ -26,6 +26,9 @@ import uniffi.ferrostar.WaypointAdvanceMode
 import uniffi.ferrostar.WellKnownRouteProvider
 import uniffi.ferrostar.stepAdvanceDistanceEntryAndExit
 import uniffi.ferrostar.stepAdvanceDistanceToEndOfStep
+import uniffi.ferrostar.stepAdvanceDistanceFromStep
+import uniffi.ferrostar.stepAdvanceOr
+import uniffi.ferrostar.DeviationCalculationPolicy
 
 /**
  * Hand-rolled dependency wiring. Every service here is free and open:
@@ -91,25 +94,63 @@ object AppModule {
     FerrostarCore(
         routeProvider = com.stadiamaps.ferrostar.core.RouteProvider.CustomProvider(routing),
         httpClient = httpClient,
-        locationProvider = locationProvider,
+        // Ferrostar gets the fixes map-matched onto the route (see RouteMatcher); everything
+        // else in the app reads [locationProvider] directly.
+        locationProvider = matchedLocation,
         foregroundServiceManager =
             FerrostarForegroundServiceManager(
                 appContext, DefaultForegroundNotificationBuilder(appContext)),
         navigationControllerConfig =
             NavigationControllerConfig(
                 WaypointAdvanceMode.WaypointWithinRange(100.0),
-                stepAdvanceDistanceEntryAndExit(30u, 5u, 32u),
-                stepAdvanceDistanceToEndOfStep(10u, 32u),
-                RouteDeviationTracking.StaticThreshold(15U, 50.0),
+                // Next instruction when the car reaches the end of the step and moves on (as
+                // before), OR as soon as it is on a later step of the route. The second one keeps
+                // the trip going at motorway speed, when the 30 m window around the end of a step
+                // is driven through between two fixes.
+                stepAdvanceOr(
+                    listOf(
+                        stepAdvanceDistanceEntryAndExit(30u, 5u, ACCURACY_M),
+                        stepAdvanceDistanceFromStep(OFF_STEP_M.toInt().toUShort(), ACCURACY_M, DeviationCalculationPolicy.WHILE_ON_ROUTE),
+                    )),
+                // The last turns before the destination: the same, with a wider window than 10 m.
+                stepAdvanceOr(
+                    listOf(
+                        stepAdvanceDistanceToEndOfStep(25u, ACCURACY_M),
+                        stepAdvanceDistanceFromStep(OFF_STEP_M.toInt().toUShort(), ACCURACY_M, DeviationCalculationPolicy.WHILE_ON_ROUTE),
+                    )),
+                // Fixes reach the core already checked by the RouteMatcher (they only leave the
+                // route after 3 s away from it), so it may trust fixes up to 40 m accuracy: at
+                // speed many phones report 15-30 m, and with 15 m the core never noticed leaving
+                // the route (and kept the car pinned to the old step).
+                RouteDeviationTracking.StaticThreshold(ACCURACY_M, OFF_STEP_M),
                 CourseFiltering.SNAP_TO_ROUTE,
             ),
     ).apply {
-      // Off route: ask again after 3 s instead of 5 if the first new route still doesn't fit
-      // (e.g. the driver took yet another turn), as long as the car moved 40 m since.
-      minimumTimeBeforeRecalculation = kotlin.time.Duration.parse("3s")
-      minimumMovementBeforeRecalculation = 40.0
+      // "On a later step" is no reason to fetch a new route: the step advance above catches up.
+      // Only being off the route altogether is.
+      deviationHandler =
+          com.stadiamaps.ferrostar.core.RouteDeviationHandler { _, deviation, waypoints ->
+            if (deviation is uniffi.ferrostar.DeviationKind.OffStepOnRoute) {
+              com.stadiamaps.ferrostar.core.CorrectiveAction.DoNothing
+            } else {
+              com.stadiamaps.ferrostar.core.CorrectiveAction.GetNewRoutes(waypoints)
+            }
+          }
+      // No reroute storms when GPS is bad: at most one new route every 8 s, and 150 m apart.
+      minimumTimeBeforeRecalculation = kotlin.time.Duration.parse("8s")
+      minimumMovementBeforeRecalculation = 150.0
     }
   }
+
+  /** Same fixes, put on the route line while driving it: only the navigation core reads these. */
+  val matchedLocation: app.drivr.location.MatchedLocationProvider by lazy {
+    app.drivr.location.MatchedLocationProvider(locationProvider)
+  }
+
+  /** Fixes worse than this don't advance steps or count as leaving the route, m. */
+  private val ACCURACY_M: UShort = 40u
+  /** Further than this from the current step = on another step, or off the route, m. */
+  private const val OFF_STEP_M = 50.0
 
   /** The same routing, asking for up to three alternatives (trip start and jam checks). */
   val alternativeRoutes: AlternativeRoutesClient by lazy { AlternativeRoutesClient(routing) }

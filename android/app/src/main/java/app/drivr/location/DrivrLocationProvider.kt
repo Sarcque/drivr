@@ -62,12 +62,16 @@ class DrivrLocationProvider(context: Context) : NavigationLocationProviding {
               // Predicted (tunnel) fixes skip the filter: it only ever learns from measurements,
               // so a real fix after the tunnel is never mistaken for an out-of-order one.
               val out = if (raw.predicted) raw else filter.accept(raw)?.also(bridge::onRealFix) ?: return
+              TripRecorder.onOut(out)
               val loc = out.toLocation(wallTimeMs)
               lastOut = loc
               trySend(loc)
             }
 
-            val listener = LocationListener { l -> l.toFix()?.let { handle(it, l.time) } }
+            val listener = LocationListener { l ->
+              TripRecorder.onRaw(l)
+              l.toFix()?.let { handle(it, l.time) }
+            }
             val providers = mutableListOf<String>()
             runCatching {
                   freshLastKnown()?.let { l -> l.toFix()?.let { handle(it, l.time) } }
@@ -146,12 +150,15 @@ internal fun Location.toFix(): Fix? {
       bearingDeg = if (hasBearing() && hasSpeed() && speed > 0.5f) bearing.toDouble() else null,
       // The monotonic clock: GPS / network time can jump, this can't.
       timeMs = elapsedRealtimeNanos / 1_000_000,
+      predicted = provider == PREDICTED_PROVIDER,
   )
 }
 
+internal const val PREDICTED_PROVIDER = "drivr-predicted"
+
 /** Back to an Android Location, with speed and course always marked as known when we have them. */
 internal fun Fix.toLocation(wallTimeMs: Long): Location =
-    Location(if (predicted) "drivr-predicted" else "drivr").apply {
+    Location(if (predicted) PREDICTED_PROVIDER else "drivr").apply {
       latitude = lat
       longitude = lon
       accuracy = accuracyM.toFloat()

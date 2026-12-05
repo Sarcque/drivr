@@ -218,6 +218,7 @@ private fun trafficNote(o: ScoredRoute): Pair<String, Color>? =
     when {
       o.closures > 0 -> L10n.s(R.string.route_choice_closed) to TrafficColors.jam
       o.trafficSeconds >= 60 -> L10n.s(R.string.route_choice_traffic_delay, formatDuration(o.trafficSeconds)) to TrafficColors.slow
+      o.aroundJam -> L10n.s(R.string.route_choice_around_jam) to Drivr.ok
       else -> null
     }
 
