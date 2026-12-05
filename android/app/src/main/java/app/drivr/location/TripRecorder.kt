@@ -22,6 +22,8 @@ import org.json.JSONObject
  * One JSON object per line ("JSON Lines"), `t` = milliseconds on the phone's monotonic clock:
  * - `{"k":"raw", t, lat, lon, acc, spd?, brg?, prov}` a fix as Android delivered it
  * - `{"k":"out", t, lat, lon, acc, spd?, brg?, pred}` the fix after filtering / tunnel bridging
+ * - `{"k":"imu", t, yaw, a1, a2, vib?}` motion sensors, 10 per second: turn rate (°/s, clockwise),
+ *   level acceleration in the phone's own level axes (m/s²) and vibration (see InertialNav)
  * - `{"k":"nav", t, step, toTurn, dev, kmh, zoom}` what the screen showed (when it changes)
  * - `{"k":"start"|"end", t, wall}` trip boundaries
  *
@@ -97,6 +99,24 @@ object TripRecorder {
             .put("prov", l.provider ?: "")
     if (l.hasSpeed()) o.put("spd", l.speed.toDouble())
     if (l.hasBearing()) o.put("brg", l.bearing.toDouble())
+    write(o)
+  }
+
+  /** True while a trip is being written. */
+  val isRecording: Boolean
+    get() = recording
+
+  /** A motion-sensor sample (averaged over 0.1 s), see [InertialNav.onMotion]. */
+  fun onImu(tMs: Long, yawRateDegPerS: Double, a1: Double, a2: Double, vibration: Double?) {
+    if (!recording) return
+    val o =
+        JSONObject()
+            .put("k", "imu")
+            .put("t", tMs)
+            .put("yaw", Math.round(yawRateDegPerS * 1000) / 1000.0)
+            .put("a1", Math.round(a1 * 1000) / 1000.0)
+            .put("a2", Math.round(a2 * 1000) / 1000.0)
+    vibration?.let { o.put("vib", Math.round(it * 10000) / 10000.0) }
     write(o)
   }
 

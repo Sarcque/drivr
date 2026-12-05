@@ -76,8 +76,12 @@ class DisplayAnimator(
     onRoute = t != null
   }
 
-  /** The pose to draw at [nowMs], or null before the first fix. */
-  fun frame(nowMs: Long): Pose? {
+  /**
+   * The pose to draw at [nowMs], or null before the first fix. [turnRateDegPerS]: how fast the
+   * car turns right now, from the gyroscope; off a route the car then follows its curve between
+   * fixes instead of shooting straight on and being pulled back.
+   */
+  fun frame(nowMs: Long, turnRateDegPerS: Double? = null): Pose? {
     if (!hasFix) return null
     val dt = ((nowMs - lastFrameMs) / 1000.0).coerceIn(0.0, 0.25)
     lastFrameMs = nowMs
@@ -106,13 +110,19 @@ class DisplayAnimator(
       targetBearing = t.bearingAt(shownProgress)
     } else {
       val f = LocalFrame(fixLat, fixLon)
-      val b = fixBearing
+      val b0 = fixBearing
+      // Turned since the fix, per the gyro (only while moving and carrying forward).
+      val turned = if (b0 != null && fixSpeed > 2.0 && moving) ((turnRateDegPerS ?: 0.0) * sinceFix).coerceIn(-90.0, 90.0) else 0.0
+      val b = b0?.let { normDeg(it + turned) }
       val (vx, vy) = if (b != null && fixSpeed > 1.0) {
         val r = Math.toRadians(b)
         fixSpeed * sin(r) to fixSpeed * cos(r)
       } else 0.0 to 0.0
-      val tx = vx * sinceFix
-      val ty = vy * sinceFix
+      // Where the car is now: along the chord of the arc since the fix.
+      val mid = Math.toRadians((b0 ?: 0.0) + turned / 2)
+      val travelled = if (b != null && fixSpeed > 1.0) fixSpeed * sinceFix else 0.0
+      val tx = travelled * sin(mid)
+      val ty = travelled * cos(mid)
       val sx = f.x(shownLon)
       val sy = f.y(shownLat)
       val ex = tx - sx
@@ -128,7 +138,7 @@ class DisplayAnimator(
       }
       shownLat = f.lat(ny)
       shownLon = f.lon(nx)
-      targetBearing = fixBearing
+      targetBearing = b
     }
 
     val sb = shownBearing
