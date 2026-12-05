@@ -292,7 +292,12 @@
     <string name="settings_test_drive_sub">Zeigt eine simulierte Fahrt von Utrecht nach Amersfoort auf dem Startbildschirm</string>
     <string name="settings_record_trips">Fahrten aufzeichnen</string>
     <string name="settings_record_trips_sub">Speichert bei jeder Fahrt GPS und Drivr-Anzeige auf diesem Telefon, zum Teilen, wenn etwas schiefging</string>
-    <string name="settings_share_trip">Letzte Fahrt teilen</string>
+    <string name="settings_trips_title">Aufgezeichnete Fahrten (%1$d)</string>
+    <string name="settings_trips_share_all">Alle teilen</string>
+    <string name="settings_trip_share">Teilen</string>
+    <string name="settings_trips_show_all">Alle %1$d Fahrten zeigen</string>
+    <string name="settings_trips_kept">Jede Fahrt ist eine eigene Datei. Die neuesten %1$d bleiben gespeichert.</string>
+    <string name="settings_trip_recording">Wird gerade aufgezeichnet</string>
     <string name="settings_share_trip_none">Noch keine Fahrt aufgezeichnet</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Sprachbefehle</string>
@@ -348,4 +353,10 @@
     <string name="voice_r_route_chosen">Wir fahren hier entlang</string>
     <string name="voice_r_nothing_to_answer">Gerade gibt es nichts zu beantworten</string>
     <string name="voice_r_not_driving">Das geht während der Fahrt. Plane zuerst eine Route.</string>
+    <!-- The navigation notification -->
+    <string name="notification_stop">Beenden</string>
+    <string name="notification_arrived_title">Angekommen</string>
+    <string name="notification_arrived_at">Du bist in %1$s angekommen.</string>
+    <string name="notification_arrived_text">Du hast dein Ziel erreicht.</string>
+    <string name="notification_preparing">Route wird vorbereitet…</string>
 </resources>

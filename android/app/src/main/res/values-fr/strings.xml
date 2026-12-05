@@ -292,7 +292,12 @@
     <string name="settings_test_drive_sub">Affiche un trajet simulé d\'Utrecht à Amersfoort sur l\'écran d\'accueil</string>
     <string name="settings_record_trips">Enregistrer les trajets</string>
     <string name="settings_record_trips_sub">Garde sur ce téléphone le GPS et ce que Drivr affichait pendant chaque trajet, à partager en cas de problème</string>
-    <string name="settings_share_trip">Partager le dernier trajet</string>
+    <string name="settings_trips_title">Trajets enregistrés (%1$d)</string>
+    <string name="settings_trips_share_all">Tout partager</string>
+    <string name="settings_trip_share">Partager</string>
+    <string name="settings_trips_show_all">Voir les %1$d trajets</string>
+    <string name="settings_trips_kept">Chaque trajet est un fichier distinct. Les %1$d plus récents sont conservés.</string>
+    <string name="settings_trip_recording">Enregistrement en cours</string>
     <string name="settings_share_trip_none">Aucun trajet enregistré</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Commandes vocales</string>
@@ -348,4 +353,10 @@
     <string name="voice_r_route_chosen">On passe par ici</string>
     <string name="voice_r_nothing_to_answer">Il n\'y a rien à répondre pour l\'instant</string>
     <string name="voice_r_not_driving">Cela fonctionne pendant la conduite. Planifiez d\'abord un itinéraire.</string>
+    <!-- The navigation notification -->
+    <string name="notification_stop">Arrêter</string>
+    <string name="notification_arrived_title">Arrivé</string>
+    <string name="notification_arrived_at">Vous êtes arrivé à %1$s.</string>
+    <string name="notification_arrived_text">Vous êtes arrivé à destination.</string>
+    <string name="notification_preparing">Préparation de l\'itinéraire…</string>
 </resources>

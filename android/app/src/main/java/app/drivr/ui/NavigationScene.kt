@@ -314,11 +314,7 @@ fun NavigationScene(viewModel: DrivrViewModel) {
   DrivingZoomEffect(mapState, uiState, drivingZoom)
 
   // Trip recorder (Settings › Developer): one file per trip with GPS and what the screen showed.
-  val recorderContext = LocalContext.current
-  LaunchedEffect(navigating) {
-    app.drivr.location.TripRecorder.init(recorderContext)
-    app.drivr.location.TripRecorder.setNavigating(navigating)
-  }
+  // Started and stopped with the trip by the view model; the screen adds what it showed.
   LaunchedEffect(uiState) {
     if (navigating) {
       app.drivr.location.TripRecorder.onNav(

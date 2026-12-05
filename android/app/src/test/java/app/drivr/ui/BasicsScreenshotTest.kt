@@ -240,16 +240,39 @@ class BasicsScreenshotTest {
     paparazzi.snapshot { ScrolledSettings(offset = 1325) }
   }
 
+  /** Settings › Developer › Record trips: every trip its own file, each with a share button. */
+  @Test
+  fun settings_recorded_trips() {
+    val day = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 5, 15, 12, 0) }.timeInMillis
+    fun t(name: String, start: Long, min: Int?, to: String?, kb: Long, rec: Boolean = false) =
+        app.drivr.location.TripFiles.Trip(java.io.File("$name.jsonl"), start, min?.let { start + it * 60_000L }, to, kb * 1024, rec)
+    val trips =
+        listOf(
+            t("now", day + 3_600_000, null, "Utrecht", 820, rec = true),
+            t("b", day, 23, "Baarn", 1900),
+            t("c", day - 86_400_000, 47, "Apeldoorn", 3800),
+            t("d", day - 2 * 86_400_000, 12, null, 640),
+            t("e", day - 3 * 86_400_000, 31, "Amersfoort", 2500),
+            t("f", day - 4 * 86_400_000, 8, "Hoevelaken", 410),
+            t("g", day - 5 * 86_400_000, 19, "Soest", 1200),
+        )
+    paparazzi.snapshot { ScrolledSettings(offset = 1700, settings = Settings(avoidTolls = true, recordTrips = true), trips = trips) }
+  }
+
   /** The settings screen as if scrolled down by [offset] dp (Paparazzi can't scroll). */
   @Composable
-  private fun ScrolledSettings(offset: Int) {
+  private fun ScrolledSettings(
+      offset: Int,
+      settings: Settings = Settings(avoidTolls = true),
+      trips: List<app.drivr.location.TripFiles.Trip>? = null,
+  ) {
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0E1013))) {
       Box(
           Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
               .requiredHeight(2600.dp)
               .offset(y = (-offset).dp)
       ) {
-        SettingsScreen(Settings(avoidTolls = true), {}, {}, saved = saved)
+        SettingsScreen(settings, {}, {}, saved = saved, recordedTrips = trips)
       }
     }
   }
