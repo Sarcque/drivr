@@ -174,7 +174,9 @@ class FailoverRouting(
       hedgeAfterMs: Long = this.hedgeAfterMs,
       editBody: ((JSONObject) -> JSONObject)? = null,
   ): List<Route> {
-    val order = health.order()
+    // With a single server (FOSSGIS only), a slow or dropped request is asked once more instead
+    // of waited out: the free server sometimes loses a request under load.
+    val order = health.order().let { if (it.size == 1) it + it else it }
     val started = System.nanoTime()
     return hedged(
         order.map { i -> suspend { fetch(adapters[i], from, waypoints, editBody) } },
