@@ -98,6 +98,7 @@ object TripRecorder {
             val f = TripFiles.newFile(d, nowWall)
             file = f
             current = f
+            app.drivr.ar.FrameRecorder.tripFile = f
             fixes = 0
             writer = f.bufferedWriter()
             val o = JSONObject().put("k", "start").put("t", monoMs()).put("wall", nowWall)
@@ -114,6 +115,7 @@ object TripRecorder {
     if (!recording) return
     recording = false
     recordingDestKey = null
+    app.drivr.ar.FrameRecorder.tripFile = null
     io.execute {
       runCatching {
         writeLine(JSONObject().put("k", "end").put("t", monoMs()).put("wall", System.currentTimeMillis()))
@@ -121,7 +123,10 @@ object TripRecorder {
       }
       // Started and ended without a single GPS fix (a route tried out at home with no signal):
       // nothing to replay, so it doesn't take a place among the kept trips.
-      if (fixes == 0) file?.delete()
+      if (fixes == 0) file?.let {
+        it.delete()
+        app.drivr.ar.FrameRecorder.framesFileFor(it).delete()
+      }
       writer = null
       file = null
       current = null
@@ -227,24 +232,30 @@ object TripRecorder {
   }
 
   /** Opens the share sheet with one recorded trip. */
-  fun share(context: Context, trip: File) = shareFiles(context, listOf(trip), "Drivr trip ${trip.nameWithoutExtension}")
+  fun share(context: Context, trip: File) =
+      shareFiles(context, listOf(trip) + framesOf(trip), "Drivr trip ${trip.nameWithoutExtension}")
+
+  /** The AR camera frames recorded with [trip], if any (Settings › Developer). */
+  private fun framesOf(trip: File): List<File> =
+      listOfNotNull(app.drivr.ar.FrameRecorder.framesFileFor(trip).takeIf { it.isFile && it.length() > 0 })
 
   /** Opens the share sheet with every recorded trip at once. False when there is none. */
   fun shareAll(context: Context, trips: List<File>): Boolean {
     if (trips.isEmpty()) return false
-    shareFiles(context, trips, "Drivr trips (${trips.size})")
+    shareFiles(context, trips + trips.flatMap { framesOf(it) }, "Drivr trips (${trips.size})")
     return true
   }
 
   /** Removes one recorded trip (not the one being recorded). */
-  fun delete(trip: File): Boolean = trip != current && trip.delete()
+  fun delete(trip: File): Boolean =
+      trip != current && trip.delete().also { app.drivr.ar.FrameRecorder.framesFileFor(trip).delete() }
 
   private fun shareFiles(context: Context, files: List<File>, subject: String) {
     val uris = ArrayList(files.map { FileProvider.getUriForFile(context, context.packageName + ".files", it) })
     val send =
         if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-    send.setType("application/json").putExtra(Intent.EXTRA_SUBJECT, subject).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.setType(if (files.all { it.name.endsWith(".jsonl") }) "application/json" else "*/*").putExtra(Intent.EXTRA_SUBJECT, subject).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 }
@@ -252,6 +263,9 @@ object TripRecorder {
 /** The recorded-trip files themselves: naming, listing and cleaning up. No Android in here. */
 object TripFiles {
   /** One recorded trip, as the list in Settings shows it. */
+  /** Trips that keep their AR camera frames (the rest keep only GPS). */
+  const val KEEP_FRAMES = 3
+
   data class Trip(
       val file: File,
       /** When it started (wall clock, ms). */
@@ -302,7 +316,16 @@ object TripFiles {
         return@forEachIndexed
       }
       total += f.length()
-      if (i >= keep || (i > 0 && total > maxBytes)) f.delete()
+      val frames = File(f.parentFile, f.name.removeSuffix(".jsonl") + ".lanecam.gz")
+      if (i >= keep || (i > 0 && total > maxBytes)) {
+        f.delete()
+        frames.delete()
+      } else if (i >= KEEP_FRAMES) {
+        // Camera frames are big: only for the newest few trips.
+        frames.delete()
+      } else {
+        total += frames.length()
+      }
     }
   }
 

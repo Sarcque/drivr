@@ -363,4 +363,14 @@
     <string name="notification_arrived_at">Je bent aangekomen in %1$s.</string>
     <string name="notification_arrived_text">Je bent op je bestemming aangekomen.</string>
     <string name="notification_preparing">Route wordt voorbereid…</string>
+    <string name="lane_good">Je zit op een goede rijstrook</string>
+    <string name="settings_ar_lanes">Rijstrookherkenning met de camera</string>
+    <string name="settings_ar_lanes_sub">Ziet de strepen op de weg, houdt de blauwe baan op jouw rijstrook en zegt precies hoeveel rijstroken je moet opschuiven. Werkt op de telefoon, er gaat niets weg. Uit spaart batterij</string>
+    <string name="settings_record_frames">Ook AR-camerabeelden opnemen</string>
+    <string name="settings_record_frames_sub">Bewaart bij de rit twee kleine grijze camerabeelden per seconde zolang AR open is, om de rijstrookherkenning na te spelen en te verbeteren. Ongeveer 60 MB per 10 minuten</string>
+    <string name="ar_lanes_paused">Rijstrookherkenning gepauzeerd: telefoon is warm</string>
+    <plurals name="lane_changes_exact">
+        <item quantity="one">%1$d rijstrook</item>
+        <item quantity="other">%1$d rijstroken</item>
+    </plurals>
 </resources>

@@ -253,13 +253,27 @@ class ArPoseEngine(
   private var lastPoseNanos = 0L
   private var manual: Pair<Double, Double>? = null
   private val lane = LaneLock()
+  private val position = LanePositionTracker()
   private var lastRouteHeading: Double? = null
 
   /** The route ahead as last drawn (starting at the car, before the lane shift), for the lanes. */
   @Volatile var routeLine: List<Enu>? = null
 
-  /** Use lane markings to put the carpet on the lane (off = only the pose, for comparison). */
+  /**
+   * Use lane markings (Settings › Lane detection): the carpet on the lane, and which lane of the
+   * road the car is in. Off = only the pose, and lane advice plans for the worst case.
+   */
   @Volatile var laneLockEnabled = true
+
+  /** Set by the view: lane advice is coming up, so the wide lane scan is worth its battery. */
+  @Volatile var lanesMatter = false
+
+  /** Set by the camera analyser: the phone is too warm, lane detection is paused for now. */
+  @Volatile var lanesPausedForHeat = false
+
+  /** The next maneuver's lanes (true = usable) and distance, for the frame recorder. */
+  @Volatile var activeLanes: List<Boolean> = emptyList()
+  @Volatile var distanceToManeuverM: Double? = null
 
   /**
    * How old the camera picture on screen is (sensor exposure to display), seconds. The overlay is
@@ -426,6 +440,16 @@ class ArPoseEngine(
   fun onLane(m: LaneMeasurement?) {
     lane.onMeasurement(m, clockNanos(), turning = abs(heading.turnRateDegPerS) > 8.0)
   }
+
+  /** A wide scan of the road's lane lines (null: not run, or nothing seen). */
+  @Synchronized
+  fun onRoadScan(scan: RoadScan?) {
+    position.onFrame(scan, lane.widthM, clockNanos(), turning = abs(heading.turnRateDegPerS) > 8.0)
+  }
+
+  /** Lanes left and right of the car, as the camera sees them. */
+  @Synchronized
+  fun lanePosition(): LanePosition = if (laneLockEnabled) position.position() else LanePosition.UNKNOWN
 
   /** Sideways move of the carpet onto the lane centre, metres to the right. */
   @Synchronized

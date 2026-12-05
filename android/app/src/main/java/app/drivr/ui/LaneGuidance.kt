@@ -35,13 +35,15 @@ fun LaneGuidanceStrip(
     modifier: Modifier = Modifier,
     distanceToManeuverM: Double? = null,
     motorway: Boolean = false,
+    /** Where the camera sees the car, when it knows (AR with lane detection). */
+    move: app.drivr.ar.LaneMove? = null,
 ) {
   if (lanes.isEmpty()) return
   val laneWidth = if (lanes.size > 5) 34.dp else 42.dp
-  val advice = laneAdvice(lanes, distanceToManeuverM, motorway)
+  val advice = laneAdvice(lanes, distanceToManeuverM, motorway, move)
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      lanes.forEach { LaneArrowCell(it, Modifier.width(laneWidth)) }
+      lanes.forEachIndexed { i, lane -> LaneArrowCell(lane, Modifier.width(laneWidth), carHere = move?.carIndex == i) }
     }
     advice?.let {
       Spacer(Modifier.width(14.dp))
@@ -96,8 +98,9 @@ fun laneChangeStartM(changes: Int): Double =
  * - from [laneChangeStartM]: "Move right now · up to 3 lanes" (urgent colour);
  * - in the final stretch: "Use the right lane".
  */
-fun laneAdvice(lanes: List<LaneInfo>, distanceM: Double?, motorway: Boolean): LaneAdvice? {
+fun laneAdvice(lanes: List<LaneInfo>, distanceM: Double?, motorway: Boolean, move: app.drivr.ar.LaneMove? = null): LaneAdvice? {
   val hint = laneHint(lanes) ?: return null
+  if (move != null) return cameraLaneAdvice(hint, move, distanceM, motorway)
   val changes = laneChangesNeeded(lanes)
   if (distanceM == null || changes == 0) return LaneAdvice(hint, urgent = false)
   val side = laneSide(lanes)
@@ -117,6 +120,26 @@ fun laneAdvice(lanes: List<LaneInfo>, distanceM: Double?, motorway: Boolean): La
   }
 }
 
+/**
+ * The same ladder as [laneAdvice], but the camera knows the car's lane, so it says exactly how
+ * many lanes ("Move right now · 2 lanes"), says nothing urgent when the car is already in a lane
+ * that works, and starts the "move now" exactly as far out as this many changes need.
+ */
+private fun cameraLaneAdvice(hint: String, move: app.drivr.ar.LaneMove, distanceM: Double?, motorway: Boolean): LaneAdvice {
+  if (move.changes == 0) return LaneAdvice(L10n.s(R.string.lane_good), urgent = false)
+  val changes = kotlin.math.abs(move.changes)
+  val right = move.changes > 0
+  val lanesWord = L10n.p(R.plurals.lane_changes_exact, changes)
+  val start = laneChangeStartM(changes)
+  return when {
+    distanceM == null || distanceM <= start ->
+        LaneAdvice(L10n.s(if (right) R.string.lane_now_right else R.string.lane_now_left, lanesWord), urgent = true)
+    motorway && distanceM <= start + MOTORWAY_HEADS_UP_M ->
+        LaneAdvice(L10n.s(if (right) R.string.lane_soon_right else R.string.lane_soon_left, lanesWord), urgent = false)
+    else -> LaneAdvice(hint, urgent = false)
+  }
+}
+
 /** "right" when the usable lanes are all on the right, "left" for the left, else null. */
 fun laneSide(lanes: List<LaneInfo>): String? {
   val active = lanes.indices.filter { lanes[it].active }
@@ -129,7 +152,7 @@ fun laneSide(lanes: List<LaneInfo>): String? {
 }
 
 @Composable
-private fun LaneArrowCell(lane: LaneInfo, modifier: Modifier) {
+private fun LaneArrowCell(lane: LaneInfo, modifier: Modifier, carHere: Boolean = false) {
   Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.fillMaxWidth().height(40.dp)) {
       Canvas(Modifier.size(width = 42.dp, height = 40.dp).align(Alignment.Center)) {
@@ -150,6 +173,19 @@ private fun LaneArrowCell(lane: LaneInfo, modifier: Modifier) {
             .clip(RoundedCornerShape(2.dp))
             .background(if (lane.active) Drivr.accent else androidx.compose.ui.graphics.Color.Transparent)
     )
+    if (carHere) {
+      // "You are here": a small white marker under the lane the camera sees the car in.
+      Spacer(Modifier.height(3.dp))
+      Canvas(Modifier.size(width = 14.dp, height = 8.dp)) {
+        val p = androidx.compose.ui.graphics.Path().apply {
+          moveTo(size.width / 2, 0f)
+          lineTo(size.width, size.height)
+          lineTo(0f, size.height)
+          close()
+        }
+        drawPath(p, Drivr.text)
+      }
+    }
   }
 }
 
