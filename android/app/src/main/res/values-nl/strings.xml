@@ -158,6 +158,10 @@
     <string name="settings_traffic_map_sub">Files kleuren en incidenten tonen</string>
     <string name="settings_3d">3D-gebouwen</string>
     <string name="settings_3d_sub">Uitzetten voor een vlakkere, rustigere kaart</string>
+    <string name="settings_map_theme">Kaartkleuren</string>
+    <string name="map_theme_auto">Auto</string>
+    <string name="map_theme_day">Dag</string>
+    <string name="map_theme_night">Nacht</string>
     <string name="settings_distances">Afstanden</string>
     <string name="settings_credits">Kaartgegevens © OpenStreetMap-bijdragers · Tegels OpenFreeMap · Routes Valhalla (FOSSGIS) · Verkeer NDW</string>
     <string name="settings_language">Taal</string>

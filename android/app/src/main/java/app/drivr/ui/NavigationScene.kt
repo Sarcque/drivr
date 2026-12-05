@@ -107,12 +107,16 @@ fun drivingCameraOptions(
   )
 }
 
-/** Drivr's own map style (style/drivr-style.json in the repo), on free OpenFreeMap tiles. */
+/**
+ * Drivr's own map style (style/drivr-style.json in the repo, or drivr-style-night.json at night),
+ * on free OpenFreeMap tiles.
+ */
 @Composable
-fun rememberDrivrStyle(buildings3d: Boolean = true): BaseStyle {
+fun rememberDrivrStyle(buildings3d: Boolean = true, night: Boolean = false): BaseStyle {
   val context = LocalContext.current
-  return remember(buildings3d) {
-    val json = context.assets.open("drivr-style.json").bufferedReader().use { it.readText() }
+  return remember(buildings3d, night) {
+    val file = if (night) "drivr-style-night.json" else "drivr-style.json"
+    val json = context.assets.open(file).bufferedReader().use { it.readText() }
     BaseStyle.Json(if (buildings3d) json else withoutLayer(json, "building-3d"))
   }
 }
@@ -326,6 +330,24 @@ fun NavigationScene(viewModel: DrivrViewModel) {
     }
   }
 
+  // Day or night map: by the sun where the car is (checked every minute), or as set.
+  var sunDown by remember { mutableStateOf(false) }
+  val hasFix = uiState.location != null
+  LaunchedEffect(settings.mapTheme, hasFix) {
+    while (settings.mapTheme == app.drivr.settings.MapTheme.AUTO) {
+      val loc = viewModel.navigationUiState.value.location?.coordinates
+      // Before the first fix: the middle of the Netherlands is close enough for sunset.
+      sunDown = isNightAt(loc?.lat ?: 52.1, loc?.lng ?: 5.3, java.time.Instant.now(), sunDown)
+      kotlinx.coroutines.delay(60_000)
+    }
+  }
+  val nightMap =
+      when (settings.mapTheme) {
+        app.drivr.settings.MapTheme.AUTO -> sunDown
+        app.drivr.settings.MapTheme.DAY -> false
+        app.drivr.settings.MapTheme.NIGHT -> true
+      }
+
   val voiceCardShown = voice !is app.drivr.voice.VoiceUi.Off && voice !is app.drivr.voice.VoiceUi.Waiting
 
   BoxWithConstraints(Modifier.fillMaxSize().background(Drivr.card)) {
@@ -334,7 +356,7 @@ fun NavigationScene(viewModel: DrivrViewModel) {
     // reading the real fixes. Only this block recomposes per frame.
     WithSmoothedLocation(uiState) { mapUi ->
     NavigationMapView(
-        baseStyle = rememberDrivrStyle(buildings3d = settings.buildings3d),
+        baseStyle = rememberDrivrStyle(buildings3d = settings.buildings3d, night = nightMap),
         navigationMapState = mapState,
         uiState = mapUi,
         // No MapLibre ornaments: they sat under our cards. Attribution is in Settings and on the
@@ -345,6 +367,8 @@ fun NavigationScene(viewModel: DrivrViewModel) {
                 navigationPath = {
                   AlternativeRoutesLayer(altRoutes)
                   DrivrRouteLine(uiState)
+                  // The next turn as a white arrow through the junction, drawn in as it comes up.
+                  if (navigating) ManeuverArrowLayer(uiState, drivingZoom.zoom)
                 }),
         navigationCameraOptions =
             if (landscape) drivingCameraOptions(screenH, bottomCards = 24.dp, startPanel = sidePanelW, navigationZoom = drivingZoom.zoom)

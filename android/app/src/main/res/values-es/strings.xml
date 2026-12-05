@@ -158,6 +158,10 @@
     <string name="settings_traffic_map_sub">Colorear atascos y mostrar incidencias</string>
     <string name="settings_3d">Edificios 3D</string>
     <string name="settings_3d_sub">Desactívalo para un mapa más plano y tranquilo</string>
+    <string name="settings_map_theme">Colores del mapa</string>
+    <string name="map_theme_auto">Auto</string>
+    <string name="map_theme_day">Día</string>
+    <string name="map_theme_night">Noche</string>
     <string name="settings_distances">Distancias</string>
     <string name="settings_credits">Datos del mapa © colaboradores de OpenStreetMap · Teselas OpenFreeMap · Rutas Valhalla (FOSSGIS) · Tráfico NDW</string>
     <string name="settings_language">Idioma</string>

@@ -158,6 +158,10 @@
     <string name="settings_traffic_map_sub">Colorer les bouchons et afficher les incidents</string>
     <string name="settings_3d">Bâtiments 3D</string>
     <string name="settings_3d_sub">Désactivez pour une carte plus plate et plus calme</string>
+    <string name="settings_map_theme">Couleurs de la carte</string>
+    <string name="map_theme_auto">Auto</string>
+    <string name="map_theme_day">Jour</string>
+    <string name="map_theme_night">Nuit</string>
     <string name="settings_distances">Distances</string>
     <string name="settings_credits">Données © contributeurs OpenStreetMap · Tuiles OpenFreeMap · Itinéraires Valhalla (FOSSGIS) · Trafic NDW</string>
     <string name="settings_language">Langue</string>

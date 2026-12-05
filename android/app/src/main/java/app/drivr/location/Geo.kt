@@ -125,6 +125,21 @@ class RouteTrack(points: List<Pair<Double, Double>>) {
     return frame.lat(ys[i] + (ys[i + 1] - ys[i]) * t) to frame.lon(xs[i] + (xs[i + 1] - xs[i]) * t)
   }
 
+  /**
+   * (lat, lon) at [progressM] on the route with its corners rounded: the car drives an arc
+   * through a junction instead of pivoting on the polyline's vertex. A weighted average of the
+   * route [radiusM] behind, here and [radiusM] ahead (a quadratic Bézier through the corner), so
+   * on straight stretches it is exactly [positionAt] and through a 90° corner it cuts in by about
+   * a third of [radiusM], like a real turn.
+   */
+  fun roundedPositionAt(progressM: Double, radiusM: Double): Pair<Double, Double> {
+    if (radiusM <= 0.0) return positionAt(progressM)
+    val (la, oa) = positionAt(progressM - radiusM)
+    val (lb, ob) = positionAt(progressM)
+    val (lc, oc) = positionAt(progressM + radiusM)
+    return (0.25 * la + 0.5 * lb + 0.25 * lc) to (0.25 * oa + 0.5 * ob + 0.25 * oc)
+  }
+
   /** Direction of the road at [progressM], looking a little behind and ahead so corners turn smoothly. */
   fun bearingAt(progressM: Double, back: Double = 5.0, ahead: Double = 15.0): Double {
     val a = (progressM - back).coerceIn(0.0, lengthM)

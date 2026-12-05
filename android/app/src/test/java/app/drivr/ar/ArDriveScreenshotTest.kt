@@ -41,7 +41,7 @@ class ArDriveScreenshotTest {
   }
 
   @Composable
-  private fun Shot(s: ArDriveSimulationTest.Snapshot, weather: DriveWorld.Weather, legacy: Boolean = false) {
+  private fun Shot(s: ArDriveSimulationTest.Snapshot, weather: DriveWorld.Weather, legacy: Boolean = false, anim: ArAnim = ArAnim.STILL) {
     // The camera picture at half the screen's resolution (it is upscaled like a preview).
     val w = 540
     val h = 1200
@@ -52,7 +52,7 @@ class ArDriveScreenshotTest {
       Canvas(Modifier.fillMaxSize()) {
         drawImage(bmp, srcOffset = IntOffset.Zero, srcSize = IntSize(w, h), dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
         val p = ArProjector(if (legacy) s.legacyPose else s.believed, size.width, size.height, 68.0)
-        drawArRoute(if (legacy) s.legacyLine else s.line, s.maneuverAtM, RouteStanding.OnRoute, p, phaseM = 0.0, track = if (legacy) ArTrack.LOCKED else s.track)
+        drawArRoute(if (legacy) s.legacyLine else s.line, s.maneuverAtM, RouteStanding.OnRoute, p, phaseM = 0.0, track = if (legacy) ArTrack.LOCKED else s.track, anim = anim)
       }
       ArChrome(maneuver, s.maneuverAtM, RouteStanding.OnRoute, rerouting = false, track = if (legacy) ArTrack.FINE_TUNING else s.track, cameraOk = true, onClose = {})
     }
@@ -73,4 +73,12 @@ class ArDriveScreenshotTest {
   @Test fun turn_ahead() = snap(clear, 33.0).let { paparazzi.snapshot { Shot(it, clear) } }
 
   @Test fun turn_close() = snap(clear, 39.0).let { paparazzi.snapshot { Shot(it, clear) } }
+
+  /** The chevron boards at the corner coming up one by one, the carpet's light on its way out. */
+  @Test fun turn_boards_appearing() =
+      snap(clear, 36.0).let { paparazzi.snapshot { Shot(it, clear, anim = ArAnim(arrowGrow = 0.5f, pulse = 0.35f)) } }
+
+  /** All up: they light up one after another into the side street. */
+  @Test fun turn_boards_lighting_up() =
+      snap(clear, 36.0).let { paparazzi.snapshot { Shot(it, clear, anim = ArAnim(arrowSweep = 0.6f)) } }
 }

@@ -159,6 +159,10 @@
     <string name="settings_traffic_map_sub">Colour jams and show incidents</string>
     <string name="settings_3d">3D buildings</string>
     <string name="settings_3d_sub">Turn off for a flatter, calmer map</string>
+    <string name="settings_map_theme">Map colours</string>
+    <string name="map_theme_auto">Auto</string>
+    <string name="map_theme_day">Day</string>
+    <string name="map_theme_night">Night</string>
     <string name="settings_distances">Distances</string>
     <string name="settings_credits">Map data © OpenStreetMap contributors · Tiles OpenFreeMap · Routing Valhalla (FOSSGIS) · Traffic NDW</string>
     <string name="settings_language">Language</string>

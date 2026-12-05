@@ -189,6 +189,17 @@ private fun SettingsContent(
         Toggle(stringResource(R.string.settings_traffic_map), stringResource(R.string.settings_traffic_map_sub), settings.trafficOnMap) { v -> onChange { it.copy(trafficOnMap = v) } }
         Toggle(stringResource(R.string.settings_3d), stringResource(R.string.settings_3d_sub), settings.buildings3d) { v -> onChange { it.copy(buildings3d = v) } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text(stringResource(R.string.settings_map_theme), color = Drivr.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+          Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Drivr.cardBand).padding(3.dp)) {
+            app.drivr.settings.MapTheme.entries.forEach { t ->
+              val on = settings.mapTheme == t
+              Text(stringResource(t.labelRes), color = if (on) Color.White else Drivr.textMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                  modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Drivr.accent else Color.Transparent)
+                      .clickable { onChange { it.copy(mapTheme = t) } }.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+          }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(stringResource(R.string.settings_distances), color = Drivr.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
           Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Drivr.cardBand).padding(3.dp)) {
             Units.entries.forEach { u ->
