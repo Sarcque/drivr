@@ -19,6 +19,8 @@ data class ScoredRoute(
     val border: BorderInfo? = null,
     /** Waiting at the border check reported live and not already in [trafficSeconds]. */
     val borderDelaySeconds: Double = 0.0,
+    /** Asked for on purpose to go around the jams/closures on the quickest way. */
+    val aroundJam: Boolean = false,
 ) {
   /** Expected time with traffic. A closure costs a lot: it usually means a long detour. */
   val totalSeconds: Double
@@ -48,25 +50,33 @@ object RouteChoice {
 
   /** Delay from the traffic on [route] and the number of closures on it. */
   fun traffic(route: List<LatLon>, events: List<TrafficEvent>): Pair<Double, Int> {
-    if (route.size < 2 || events.isEmpty()) return 0.0 to 0
-    var delay = 0.0
-    var closures = 0
+    val costly = costly(route, events)
+    val closures = costly.count { it.event.kind == TrafficKind.ROAD_CLOSED }
+    val delay = costly.filter { it.event.kind != TrafficKind.ROAD_CLOSED }.sumOf { delayOf(it) }
+    return delay to closures
+  }
+
+  /**
+   * The traffic on [route] that costs time: jams and slow traffic, and the closures that really
+   * block the road we drive.
+   */
+  fun costly(route: List<LatLon>, events: List<TrafficEvent>): List<TrafficAhead> {
+    if (route.size < 2 || events.isEmpty()) return emptyList()
     val ahead = RouteTraffic.ahead(route, events)
     // Stretches with moving (if slow) traffic reported on them.
     val moving =
         ahead.filter { it.event.kind != TrafficKind.ROAD_CLOSED && it.endM != null }.map { it.distanceM..it.endM!! }
-    for (a in ahead) {
+    return ahead.filter { a ->
       if (a.event.kind == TrafficKind.ROAD_CLOSED) {
         // A closure only blocks us if it covers the road we drive (both ends on the route), and
         // NDW doesn't also report a jam there: traffic queuing through it means it's a lane or
         // shoulder closure, not the whole road (seen on the A27 at Gorinchem).
-        val end = a.endM ?: continue
-        if (moving.none { it.start < end && a.distanceM < it.endInclusive }) closures++
-        continue
+        val end = a.endM ?: return@filter false
+        moving.none { it.start < end && a.distanceM < it.endInclusive }
+      } else {
+        delayOf(a) > 0
       }
-      delay += delayOf(a)
     }
-    return delay to closures
   }
 
   /** NDW's reported delay, or an estimate from the length still ahead of us when it gives none. */

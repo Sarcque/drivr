@@ -1,5 +1,6 @@
 package app.drivr
 
+import app.drivr.traffic.AvoidPoint
 import app.drivr.traffic.BorderChecks
 import app.drivr.traffic.BorderCrossing
 import app.drivr.traffic.BorderInfo
@@ -37,16 +38,38 @@ class AlternativeRoutesClient(
    * with it only the one best route around them is asked for.
    */
   suspend fun routes(from: UserLocation, waypoints: List<Waypoint>, avoid: JSONArray? = null): List<Route> =
-      routes(from, waypoints, avoid, PreferencesRouteAdapter(adapter))
+      routes(from, waypoints, avoid, null, PreferencesRouteAdapter(adapter))
 
-  private suspend fun routes(from: UserLocation, waypoints: List<Waypoint>, avoid: JSONArray?, adapter: PreferencesRouteAdapter): List<Route> =
+  /**
+   * The one best route that doesn't drive through [points] in their direction (Valhalla
+   * `exclude_locations`): the way around jams and closures, see [JamDetour].
+   */
+  suspend fun around(from: UserLocation, waypoints: List<Waypoint>, points: List<AvoidPoint>): Route? =
+      if (points.isEmpty()) null
+      else routes(from, waypoints, null, excludeLocations(points), PreferencesRouteAdapter(adapter)).firstOrNull { it.geometry.size >= 2 }
+
+  private suspend fun routes(
+      from: UserLocation,
+      waypoints: List<Waypoint>,
+      avoid: JSONArray?,
+      exclude: JSONArray?,
+      adapter: PreferencesRouteAdapter,
+  ): List<Route> =
       withContext(Dispatchers.IO) {
         val request =
             when (val r = adapter.generateRequest(from, waypoints)) {
               is RouteRequest.HttpPost -> {
                 val body =
-                    if (avoid == null) r.body
-                    else JSONObject(String(r.body)).put("exclude_polygons", avoid).put("alternates", 0).toString().toByteArray()
+                    if (avoid == null && exclude == null) r.body
+                    else
+                        JSONObject(String(r.body))
+                            .apply {
+                              avoid?.let { put("exclude_polygons", it) }
+                              exclude?.let { put("exclude_locations", it) }
+                            }
+                            .put("alternates", 0)
+                            .toString()
+                            .toByteArray()
                 Request.Builder()
                     .url(r.url)
                     .apply { r.headers.forEach { (k, v) -> header(k, v) } }
@@ -62,6 +85,20 @@ class AlternativeRoutesClient(
         }
       }
 }
+
+/** Valhalla `exclude_locations`: each point only blocks the carriageway in [AvoidPoint.headingDeg]. */
+fun excludeLocations(points: List<AvoidPoint>): JSONArray =
+    JSONArray().apply {
+      for (p in points) {
+        put(
+            JSONObject()
+                .put("lat", p.at.lat)
+                .put("lon", p.at.lon)
+                .put("heading", Math.round(p.headingDeg).toInt() % 360)
+                .put("heading_tolerance", 45)
+                .put("radius", 0))
+      }
+    }
 
 /** A route and how it scores with live traffic right now. */
 data class RouteOption(val route: Route, val score: ScoredRoute) {
@@ -86,7 +123,13 @@ data class BorderContext(
  * and returns them quickest first. A route that goes over a different border crossing is never
  * a duplicate: that is the whole point of offering it.
  */
-fun rankRoutes(routes: List<Route>, events: List<TrafficEvent>, border: BorderContext? = null): List<RouteOption> {
+fun rankRoutes(
+    routes: List<Route>,
+    events: List<TrafficEvent>,
+    border: BorderContext? = null,
+    /** The route asked for around the jams ([JamDetour]), if any. */
+    aroundJam: Route? = null,
+): List<RouteOption> {
   val via = RouteChoice.viaLabels(routes.map { r -> r.steps.map { RouteChoice.stepRoad(it.roadName, it.instruction, it.distance) } })
   val geometries = routes.map { r -> r.geometry.map { LatLon(it.lat, it.lng) } }
   val checks = if (border == null) emptyList() else geometries.map { BorderChecks.checkOn(it) }
@@ -115,7 +158,7 @@ fun rankRoutes(routes: List<Route>, events: List<TrafficEvent>, border: BorderCo
             info = (info ?: BorderInfo(null, liveChecked = border.reports != null)).copy(controlsOnRoute = onRoute, avoidsControls = avoided)
           }
         }
-        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay))
+        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay, aroundJam = r === aroundJam))
       }
   return RouteChoice.distinct(scored.sortedBy { it.score.totalSeconds }, { it.geometry }) { a, b ->
     a.score.border?.crossing?.id == b.score.border?.crossing?.id

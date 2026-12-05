@@ -195,6 +195,7 @@
     <string name="settings_faster_routes_sub">When a jam is ahead, offer a quicker way. You choose; it never switches by itself</string>
     <string name="route_choice_via">via %1$s</string>
     <string name="route_choice_traffic_delay">%1$s traffic delay</string>
+    <string name="route_choice_around_jam">Around the traffic</string>
     <string name="route_choice_closed">Road closed on this route</string>
     <string name="route_choice_fastest">Fastest</string>
     <string name="route_choice_same_time">Same time</string>
@@ -224,6 +225,7 @@
     <string name="ar_locked">Locked to the road</string>
     <string name="ar_no_camera">Camera not available</string>
     <string name="route_checking_border">Checking border checks…</string>
+    <string name="route_checking_traffic">Looking for a way around the traffic…</string>
     <string name="border_check_delay">Border check %1$s · +%2$s wait</string>
     <string name="border_check_reported">Border check reported at %1$s</string>
     <string name="border_check_possible">Possible border check at %1$s · nothing reported</string>
