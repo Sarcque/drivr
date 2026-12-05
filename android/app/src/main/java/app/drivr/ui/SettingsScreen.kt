@@ -59,12 +59,14 @@ fun SettingsScreen(
     /** Change home or work (opens the place search). */
     onEditSaved: (app.drivr.PlanField) -> Unit = {},
     onClearSaved: (app.drivr.PlanField) -> Unit = {},
+    /** Recorded trips to list (screenshots); null reads them from the phone. */
+    recordedTrips: List<app.drivr.location.TripFiles.Trip>? = null,
     onClearRecents: () -> Unit = {},
     voice: VoiceSettingsState = VoiceSettingsState(),
 ) {
   var disclaimer by remember { mutableStateOf(showChecksDisclaimer) }
   Box(modifier.fillMaxSize()) {
-  SettingsContent(settings, onChange, onClose, musicAccess, onMusicAccess, language, onLanguage, saved, onEditSaved, onClearSaved, onClearRecents, voice) { disclaimer = true }
+  SettingsContent(settings, onChange, onClose, musicAccess, onMusicAccess, language, onLanguage, saved, onEditSaved, onClearSaved, onClearRecents, voice, recordedTrips) { disclaimer = true }
   if (disclaimer) {
     ChecksDisclaimer(
         onCancel = { disclaimer = false },
@@ -130,6 +132,7 @@ private fun SettingsContent(
     onClearSaved: (app.drivr.PlanField) -> Unit,
     onClearRecents: () -> Unit,
     voice: VoiceSettingsState,
+    recordedTrips: List<app.drivr.location.TripFiles.Trip>?,
     askDisclaimer: () -> Unit,
 ) {
   Column(Modifier.fillMaxSize().background(Color(0xFF0E1013)).statusBarsPadding().navigationBarsPadding()) {
@@ -200,15 +203,7 @@ private fun SettingsContent(
       Section(stringResource(R.string.settings_developer)) {
         Toggle(stringResource(R.string.settings_test_drive), stringResource(R.string.settings_test_drive_sub), settings.showTestDrive) { v -> onChange { it.copy(showTestDrive = v) } }
         Toggle(stringResource(R.string.settings_record_trips), stringResource(R.string.settings_record_trips_sub), settings.recordTrips) { v -> onChange { it.copy(recordTrips = v) } }
-        if (settings.recordTrips) {
-          val ctx = androidx.compose.ui.platform.LocalContext.current
-          var none by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-          Text(
-              stringResource(if (none) R.string.settings_share_trip_none else R.string.settings_share_trip),
-              color = if (none) Drivr.textMuted else Drivr.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-              modifier = Modifier.fillMaxWidth().clickable { none = !app.drivr.location.TripRecorder.shareLatest(ctx) }
-                  .padding(horizontal = 16.dp, vertical = 14.dp))
-        }
+        if (settings.recordTrips) RecordedTrips(recordedTrips)
       }
       Text(
           stringResource(R.string.settings_credits),
@@ -381,4 +376,73 @@ fun GearGlyph(color: Color) {
     }
     drawCircle(color, r * 0.6f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.22f))
   }
+}
+
+/**
+ * Settings › Developer › Record trips: every recorded trip, newest first, each with its own share
+ * button, plus "Share all". The newest five show; the rest behind "Show all".
+ */
+@Composable
+private fun RecordedTrips(preview: List<app.drivr.location.TripFiles.Trip>?) {
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  var refresh by remember { mutableStateOf(0) }
+  val loaded by androidx.compose.runtime.produceState<List<app.drivr.location.TripFiles.Trip>?>(preview, refresh) {
+    value = preview ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      runCatching { app.drivr.location.TripRecorder.trips(ctx) }.getOrDefault(emptyList())
+    }
+  }
+  val trips = loaded ?: return
+  var showAll by remember { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(stringResource(R.string.settings_trips_title, trips.size), color = Drivr.textMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+    if (trips.size > 1) {
+      Text(
+          stringResource(R.string.settings_trips_share_all), color = Drivr.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+          modifier = Modifier.clip(RoundedCornerShape(8.dp))
+              .clickable { app.drivr.location.TripRecorder.shareAll(ctx, trips.map { it.file }) }
+              .padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+  }
+  if (trips.isEmpty()) {
+    Text(stringResource(R.string.settings_share_trip_none), color = Drivr.textMuted, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+  }
+  val shown = if (showAll) trips else trips.take(5)
+  shown.forEach { t ->
+    Row(
+        Modifier.fillMaxWidth().clickable { app.drivr.location.TripRecorder.share(ctx, t.file) }.padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text(tripTitle(t), color = Drivr.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(tripDetails(t), color = if (t.recording) Drivr.ok else Drivr.textMuted, fontSize = 13.sp)
+      }
+      Spacer(Modifier.size(12.dp))
+      Text(stringResource(R.string.settings_trip_share), color = Drivr.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+  }
+  if (!showAll && trips.size > shown.size) {
+    Text(
+        stringResource(R.string.settings_trips_show_all, trips.size), color = Drivr.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+        modifier = Modifier.fillMaxWidth().clickable { showAll = true }.padding(horizontal = 16.dp, vertical = 12.dp))
+  }
+  Text(
+      stringResource(R.string.settings_trips_kept, app.drivr.location.TripRecorder.KEEP), color = Drivr.inactive, fontSize = 12.sp,
+      modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp))
+}
+
+/** "Sat 5 Dec, 15:12 → Amersfoort" */
+@Composable
+private fun tripTitle(t: app.drivr.location.TripFiles.Trip): String {
+  val locale = app.drivr.i18n.L10n.locale
+  val day = java.text.SimpleDateFormat("EEE d MMM, HH:mm", locale).format(java.util.Date(t.startMs))
+      .replaceFirstChar { it.titlecase(locale) }
+  return if (t.destination != null) "$day → ${t.destination}" else day
+}
+
+/** "23 min · 1.8 MB", or "Recording now · 1.2 MB". */
+@Composable
+private fun tripDetails(t: app.drivr.location.TripFiles.Trip): String {
+  val mb = t.bytes / (1024.0 * 1024.0)
+  val size = if (mb >= 0.1) "%.1f MB".format(app.drivr.i18n.L10n.locale, mb) else "${(t.bytes / 1024).coerceAtLeast(1)} kB"
+  val first = if (t.recording) stringResource(R.string.settings_trip_recording) else formatDuration(t.durationMs / 1000.0)
+  return "$first · $size"
 }

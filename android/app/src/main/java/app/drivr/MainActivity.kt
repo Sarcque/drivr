@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity(), AndroidTtsStatusListener {
 
   override fun onStart() {
     super.onStart()
+    viewModel.setInForeground(true)
     AppModule.ttsObserver.start()
   }
 
@@ -43,6 +44,11 @@ class MainActivity : ComponentActivity(), AndroidTtsStatusListener {
     super.onResume()
     // Picks up notification access granted in system settings, and the current player.
     AppModule.music.refresh()
+  }
+
+  override fun onStop() {
+    super.onStop()
+    viewModel.setInForeground(false)
   }
 
   override fun onDestroy() {

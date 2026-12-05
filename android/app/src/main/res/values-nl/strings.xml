@@ -292,7 +292,12 @@
     <string name="settings_test_drive_sub">Toont een gesimuleerde rit van Utrecht naar Amersfoort op het startscherm</string>
     <string name="settings_record_trips">Ritten opnemen</string>
     <string name="settings_record_trips_sub">Bewaart per rit de GPS en wat Drivr liet zien op deze telefoon, om te delen als er iets misging</string>
-    <string name="settings_share_trip">Laatste rit delen</string>
+    <string name="settings_trips_title">Opgenomen ritten (%1$d)</string>
+    <string name="settings_trips_share_all">Alles delen</string>
+    <string name="settings_trip_share">Delen</string>
+    <string name="settings_trips_show_all">Alle %1$d ritten tonen</string>
+    <string name="settings_trips_kept">Elke rit is een eigen bestand. De nieuwste %1$d worden bewaard.</string>
+    <string name="settings_trip_recording">Wordt nu opgenomen</string>
     <string name="settings_share_trip_none">Nog geen rit opgenomen</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Spraakbediening</string>
@@ -348,4 +353,10 @@
     <string name="voice_r_route_chosen">We gaan deze kant op</string>
     <string name="voice_r_nothing_to_answer">Er is nu niets om te beantwoorden</string>
     <string name="voice_r_not_driving">Dat werkt tijdens het rijden. Plan eerst een route.</string>
+    <!-- The navigation notification -->
+    <string name="notification_stop">Stoppen</string>
+    <string name="notification_arrived_title">Aangekomen</string>
+    <string name="notification_arrived_at">Je bent aangekomen in %1$s.</string>
+    <string name="notification_arrived_text">Je bent op je bestemming aangekomen.</string>
+    <string name="notification_preparing">Route wordt voorbereid…</string>
 </resources>

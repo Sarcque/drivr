@@ -293,7 +293,12 @@
     <string name="settings_test_drive_sub">Shows a simulated drive from Utrecht to Amersfoort on the start screen</string>
     <string name="settings_record_trips">Record trips</string>
     <string name="settings_record_trips_sub">Saves the GPS and what Drivr showed during each trip on this phone, to share when something went wrong</string>
-    <string name="settings_share_trip">Share last trip</string>
+    <string name="settings_trips_title">Recorded trips (%1$d)</string>
+    <string name="settings_trips_share_all">Share all</string>
+    <string name="settings_trip_share">Share</string>
+    <string name="settings_trips_show_all">Show all %1$d trips</string>
+    <string name="settings_trips_kept">Each trip is its own file. The newest %1$d are kept.</string>
+    <string name="settings_trip_recording">Recording now</string>
     <string name="settings_share_trip_none">No trip recorded yet</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Voice commands</string>
@@ -349,4 +354,10 @@
     <string name="voice_r_route_chosen">Going this way</string>
     <string name="voice_r_nothing_to_answer">There\'s nothing to answer right now</string>
     <string name="voice_r_not_driving">That works while driving. Plan a route first.</string>
+    <!-- The navigation notification -->
+    <string name="notification_stop">Stop</string>
+    <string name="notification_arrived_title">Arrived</string>
+    <string name="notification_arrived_at">You have arrived at %1$s.</string>
+    <string name="notification_arrived_text">You have arrived at your destination.</string>
+    <string name="notification_preparing">Preparing the route…</string>
 </resources>

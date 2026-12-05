@@ -1,7 +1,6 @@
 package app.drivr
 
 import android.content.Context
-import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
 import com.stadiamaps.ferrostar.core.AndroidTtsObserver
 import com.stadiamaps.ferrostar.core.FerrostarCore
 import com.stadiamaps.ferrostar.core.http.OkHttpClientProvider.Companion.toOkHttpClientProvider
@@ -39,7 +38,13 @@ import uniffi.ferrostar.DeviationCalculationPolicy
  * - Traffic: NDW open data (Dutch government, free, no key).
  */
 object AppModule {
+  /** Ends the trip the way the screen's own Stop does; set by the view model while it lives. */
+  @Volatile var stopNavigation: (() -> Unit)? = null
+  /** Where the current trip goes, for the notification; set by the view model. */
+  @Volatile var destinationLabel: (() -> String?)? = null
+
   private lateinit var appContext: Context
+  val context: Context get() = appContext
 
   fun init(context: Context) {
     appContext = context.applicationContext
@@ -99,7 +104,7 @@ object AppModule {
         locationProvider = matchedLocation,
         foregroundServiceManager =
             FerrostarForegroundServiceManager(
-                appContext, DefaultForegroundNotificationBuilder(appContext)),
+                appContext, app.drivr.nav.DrivrNotificationBuilder(appContext)),
         navigationControllerConfig =
             NavigationControllerConfig(
                 WaypointAdvanceMode.WaypointWithinRange(100.0),

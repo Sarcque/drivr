@@ -151,6 +151,8 @@ class DrivrViewModel(
 ) : DefaultNavigationViewModel(core, valhallaExtendedOSRMAnnotationPublisher()) {
 
   private val hasLocationPermission = MutableStateFlow(false)
+  /** Drivr is on screen (see [setInForeground]). */
+  private val inForeground = MutableStateFlow(true)
   private val browsingLocation = MutableStateFlow<UserLocation?>(DemoRoute.origin)
   /** The phone's own GPS fix; null until the first one arrives (the map shows the demo spot). */
   private val liveFix = MutableStateFlow<UserLocation?>(null)
@@ -289,11 +291,22 @@ class DrivrViewModel(
           }
     }
     watchStepProgress()
+    watchArrival()
+    AppModule.stopNavigation = { stopNavigation() }
+    AppModule.destinationLabel = { destinationName }
     viewModelScope.launch {
-      hasLocationPermission
-          .flatMapLatest { granted ->
-            if (granted) locationProvider.locationUpdates(1000L).map { it.toUserLocation() }
-            else flowOf(DemoRoute.origin)
+      // GPS for the map only while Drivr is on screen or a route runs: with Drivr in the
+      // background and no trip, nothing listens, so GPS and the motion sensors switch off.
+      combine(hasLocationPermission, inForeground, core.state.map { it.tripState is uniffi.ferrostar.TripState.Navigating }) { granted, fg, nav ->
+            if (!granted) 0 else if (fg || nav) 2 else 1
+          }
+          .distinctUntilChanged()
+          .flatMapLatest { mode ->
+            when (mode) {
+              2 -> locationProvider.locationUpdates(1000L).map { it.toUserLocation() }
+              1 -> kotlinx.coroutines.flow.emptyFlow()
+              else -> flowOf(DemoRoute.origin)
+            }
           }
           .collect {
             browsingLocation.value = it
@@ -451,6 +464,8 @@ class DrivrViewModel(
     _places.value = _places.value.copy(stops = stops)
     _routeStatus.value = RouteStatus.Idle
     showRouteChoice(ranked)
+    // A new destination while a trip is being recorded closes that file and starts a new one.
+    app.drivr.location.TripRecorder.onRouteStarted(name, dest.coordinate.lat, dest.coordinate.lng)
     _routeStarted.tryEmit(Unit)
   }
 
@@ -1402,10 +1417,49 @@ class DrivrViewModel(
   override fun onCleared() {
     super.onCleared()
     voiceEngine.stop()
+    AppModule.stopNavigation = null
+    AppModule.destinationLabel = null
+  }
+
+  // ---- Arriving, and Drivr in the background ----------------------------------------------------
+
+  /** Drivr's screen became visible (true) or went to the background (false). */
+  fun setInForeground(visible: Boolean) {
+    inForeground.value = visible
+  }
+
+  /**
+   * Arrived: the trip ends by itself a little later (right away with Drivr in the background), so
+   * GPS, the motion sensors and the notification don't keep going after the destination, and a
+   * trip being recorded is closed. Also starts and stops the trip recorder with the trip, here
+   * rather than in the screen, so that works with the screen off too.
+   */
+  private fun watchArrival() {
+    app.drivr.location.TripRecorder.init(AppModule.context)
+    viewModelScope.launch {
+      core.state.map { it.tripState is uniffi.ferrostar.TripState.Navigating }.distinctUntilChanged().collect {
+        app.drivr.location.TripRecorder.setNavigating(it)
+      }
+    }
+    viewModelScope.launch {
+      combine(core.state.map { it.tripState is uniffi.ferrostar.TripState.Complete }.distinctUntilChanged(), inForeground) { done, fg -> done to fg }
+          .collectLatest { (done, fg) ->
+            if (!done) return@collectLatest
+            // Time for "You have arrived" to be spoken, and seen when Drivr is on screen.
+            kotlinx.coroutines.delay(if (fg) ARRIVED_SHOWN_MS else ARRIVED_BACKGROUND_MS)
+            if (core.state.value.tripState is uniffi.ferrostar.TripState.Complete) {
+              Log.i(TAG, "Arrived: ending the trip")
+              stopNavigation()
+            }
+          }
+    }
   }
 
   companion object {
     private const val TAG = "DrivrViewModel"
+    /** How long the arrival stays on screen before the trip ends by itself. */
+    private const val ARRIVED_SHOWN_MS = 20_000L
+    private const val ARRIVED_BACKGROUND_MS = 6_000L
     private const val CHOICE_VISIBLE_MS = 25_000L
     private const val BORDER_ROUTE_TIMEOUT_MS = 12_000L
     private const val BORDER_REPORTS_TIMEOUT_MS = 6_000L

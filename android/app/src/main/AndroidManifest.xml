@@ -36,6 +36,11 @@
             android:name="com.stadiamaps.ferrostar.core.service.FerrostarForegroundService"
             android:foregroundServiceType="location" />
 
+        <!-- The navigation notification's Stop button (only Drivr itself can send it). -->
+        <receiver
+            android:name=".nav.StopNavigationReceiver"
+            android:exported="false" />
+
         <!-- Shares recorded trips (Settings › Developer › Record trips). -->
         <provider
             android:name="androidx.core.content.FileProvider"

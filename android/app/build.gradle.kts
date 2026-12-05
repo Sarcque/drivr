@@ -33,6 +33,18 @@ android {
         buildConfigField("String", "ROUTING_URLS", "\"${routingUrls()}\"")
     }
 
+    // One fixed debug key in the repo, so every test APK (from any machine or from CI) installs as
+    // an update over the previous one: no uninstall, so settings and recorded trips stay.
+    // Not a secret: it's Android's standard debug key setup. Use a real key before publishing.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
