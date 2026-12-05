@@ -199,6 +199,16 @@ private fun SettingsContent(
       }
       Section(stringResource(R.string.settings_developer)) {
         Toggle(stringResource(R.string.settings_test_drive), stringResource(R.string.settings_test_drive_sub), settings.showTestDrive) { v -> onChange { it.copy(showTestDrive = v) } }
+        Toggle(stringResource(R.string.settings_record_trips), stringResource(R.string.settings_record_trips_sub), settings.recordTrips) { v -> onChange { it.copy(recordTrips = v) } }
+        if (settings.recordTrips) {
+          val ctx = androidx.compose.ui.platform.LocalContext.current
+          var none by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+          Text(
+              stringResource(if (none) R.string.settings_share_trip_none else R.string.settings_share_trip),
+              color = if (none) Drivr.textMuted else Drivr.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+              modifier = Modifier.fillMaxWidth().clickable { none = !app.drivr.location.TripRecorder.shareLatest(ctx) }
+                  .padding(horizontal = 16.dp, vertical = 14.dp))
+        }
       }
       Text(
           stringResource(R.string.settings_credits),

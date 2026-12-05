@@ -44,6 +44,8 @@ data class Settings(
     val avoidFerries: Boolean = false,
     /** Developer: show the simulated Utrecht → Amersfoort test drive on the start screen. Off by default. */
     val showTestDrive: Boolean = false,
+    /** Developer: write every trip's GPS and what the screen showed to a file (see TripRecorder). */
+    val recordTrips: Boolean = false,
 )
 
 /** Settings kept in SharedPreferences, exposed as a flow. */
@@ -74,7 +76,9 @@ class SettingsStore(context: Context) {
         .putBoolean("avoidMotorways", next.avoidMotorways)
         .putBoolean("avoidFerries", next.avoidFerries)
         .putBoolean("showTestDrive", next.showTestDrive)
+        .putBoolean("recordTrips", next.recordTrips)
         .apply()
+    app.drivr.location.TripRecorder.enabled = next.recordTrips
     DisplayUnits.imperial = next.units == Units.IMPERIAL
     RoutePreferences.set(next)
   }
@@ -99,11 +103,13 @@ class SettingsStore(context: Context) {
             avoidMotorways = prefs.getBoolean("avoidMotorways", d.avoidMotorways),
             avoidFerries = prefs.getBoolean("avoidFerries", d.avoidFerries),
             showTestDrive = prefs.getBoolean("showTestDrive", d.showTestDrive),
+            recordTrips = prefs.getBoolean("recordTrips", d.recordTrips),
             units = runCatching { Units.valueOf(prefs.getString("units", d.units.name)!!) }.getOrDefault(d.units),
         )
         .also {
           DisplayUnits.imperial = it.units == Units.IMPERIAL
           RoutePreferences.set(it)
+          app.drivr.location.TripRecorder.enabled = it.recordTrips
         }
   }
 }

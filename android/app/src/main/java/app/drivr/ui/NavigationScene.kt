@@ -94,12 +94,13 @@ fun drivingCameraOptions(
     bottomCards: Dp,
     startPanel: Dp = 0.dp,
     topCards: Dp = 0.dp,
+    navigationZoom: Double = DrivingZoom.CITY_ZOOM,
 ): NavigationCameraOptions {
   val bottom = bottomCards.coerceIn(0.dp, screenHeight * 0.6f)
   val top = (screenHeight - bottom - 220.dp).coerceAtLeast(0.dp)
   return NavigationCameraOptions(
       browsingZoom = 15.5,
-      navigationZoom = 17.6,
+      navigationZoom = navigationZoom,
       navigationTilt = 60.0,
       browsingPadding = PaddingValues(start = startPanel, top = topCards, bottom = bottom),
       navigationPadding = PaddingValues(start = startPanel, top = top, bottom = bottom),
@@ -308,6 +309,27 @@ fun NavigationScene(viewModel: DrivrViewModel) {
     }
   }
 
+  // Zoom follows speed and the next turn while the map follows the car (see DrivingZoom).
+  val drivingZoom = remember { DrivingZoom() }
+  DrivingZoomEffect(mapState, uiState, drivingZoom)
+
+  // Trip recorder (Settings › Developer): one file per trip with GPS and what the screen showed.
+  val recorderContext = LocalContext.current
+  LaunchedEffect(navigating) {
+    app.drivr.location.TripRecorder.init(recorderContext)
+    app.drivr.location.TripRecorder.setNavigating(navigating)
+  }
+  LaunchedEffect(uiState) {
+    if (navigating) {
+      app.drivr.location.TripRecorder.onNav(
+          step = uiState.visualInstruction?.primaryContent?.text,
+          toTurnM = uiState.progress?.distanceToNextManeuver,
+          deviated = uiState.routeDeviation !is uniffi.ferrostar.RouteDeviation.NoDeviation,
+          kmh = uiState.location?.speed?.value?.let { (it * 3.6).roundToInt() },
+          zoom = drivingZoom.zoom)
+    }
+  }
+
   val voiceCardShown = voice !is app.drivr.voice.VoiceUi.Off && voice !is app.drivr.voice.VoiceUi.Waiting
 
   BoxWithConstraints(Modifier.fillMaxSize().background(Drivr.card)) {
@@ -329,8 +351,8 @@ fun NavigationScene(viewModel: DrivrViewModel) {
                   DrivrRouteLine(uiState)
                 }),
         navigationCameraOptions =
-            if (landscape) drivingCameraOptions(screenH, bottomCards = 24.dp, startPanel = sidePanelW)
-            else drivingCameraOptions(screenH, bottomCards = bottomCardsH, topCards = topCardsH),
+            if (landscape) drivingCameraOptions(screenH, bottomCards = 24.dp, startPanel = sidePanelW, navigationZoom = drivingZoom.zoom)
+            else drivingCameraOptions(screenH, bottomCards = bottomCardsH, topCards = topCardsH, navigationZoom = drivingZoom.zoom),
         showDefaultPuck = false,
         onMapLongClick = { position, _ ->
           // Plans a route to the point (or sets the start/destination being picked); never starts

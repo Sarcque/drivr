@@ -288,6 +288,10 @@
     <string name="settings_developer">Entwickler</string>
     <string name="settings_test_drive">Testfahrt-Taste</string>
     <string name="settings_test_drive_sub">Zeigt eine simulierte Fahrt von Utrecht nach Amersfoort auf dem Startbildschirm</string>
+    <string name="settings_record_trips">Fahrten aufzeichnen</string>
+    <string name="settings_record_trips_sub">Speichert bei jeder Fahrt GPS und Drivr-Anzeige auf diesem Telefon, zum Teilen, wenn etwas schiefging</string>
+    <string name="settings_share_trip">Letzte Fahrt teilen</string>
+    <string name="settings_share_trip_none">Noch keine Fahrt aufgezeichnet</string>
     <!-- "Hey Drivr" voice commands -->
     <string name="settings_voice_commands_section">Sprachbefehle</string>
     <string name="settings_voice_commands">“Hey Drivr”</string>
