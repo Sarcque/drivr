@@ -89,6 +89,8 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
   private val live = HashMap<String, OfflineRegion>()
   private val fresh = HashMap<String, OfflineRegion>()
   private val indexJobs = HashMap<String, Job>()
+  private val lastProgressAt = HashMap<String, Long>()
+  private val lastError = HashMap<String, String>()
   private var started = false
 
   /** Load what is on the phone and carry on with unfinished downloads. Call on the main thread. */
@@ -96,6 +98,7 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
     if (started) return
     started = true
     watchNetwork()
+    watchStalls()
     refreshFreeSpace()
     manager.listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
       override fun onList(offlineRegions: Array<OfflineRegion>?) {
@@ -103,6 +106,14 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
         // A copy that replaces another one is the "fresh" one of its area.
         for ((meta, r) in regions.sortedBy { it.first.created }) {
           val def = OfflineRegions.byId(meta.id) ?: continue
+          if (r.definition.styleURL != STYLE_URL) {
+            // Made by the first version (asset:// style, which never downloads): start it again.
+            r.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
+              override fun onDelete() { if (!live.containsKey(def.id)) download(def) }
+              override fun onError(error: String) { Log.w(TAG, "delete old region: $error") }
+            })
+            continue
+          }
           val old = live[def.id]
           if (old != null && meta.replaces == old.id) fresh[def.id] = r else {
             if (old != null) fresh[def.id] = r else live[def.id] = r
@@ -129,7 +140,7 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
   /** Download a fresh copy; the current one stays until it is complete. */
   fun update(def: RegionDef) {
     val old = live[def.id] ?: return download(def)
-    if (fresh.containsKey(def.id)) return
+    if (fresh.containsKey(def.id)) return retry(def)
     modify(def.id) { it.copy(updating = true, error = null) }
     create(def, replaces = old.id) { fresh[def.id] = it }
   }
@@ -147,6 +158,50 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
       setPaused(r, false)
       modify(def.id) { it.copy(phase = RegionPhase.DOWNLOADING, error = null) }
       applyNetworkRule()
+    }
+  }
+
+  /** Start a stopped or failed download again where it was. */
+  fun retry(def: RegionDef) {
+    val r = regionDownloading(def.id) ?: return download(def)
+    lastError.remove(def.id)
+    lastProgressAt[def.id] = System.currentTimeMillis()
+    setPaused(r, false)
+    if (fresh.containsKey(def.id)) modify(def.id) { it.copy(updating = true, error = null) }
+    else modify(def.id) { it.copy(phase = RegionPhase.DOWNLOADING, error = null) }
+    r.setDownloadState(OfflineRegion.STATE_INACTIVE)
+    applyNetworkRule()
+  }
+
+  /** A download that should be running but hasn't moved for [STALL_MS] stops with its reason. */
+  private fun watchStalls() {
+    scope.launch {
+      while (isActive) {
+        kotlinx.coroutines.delay(10_000)
+        val now = System.currentTimeMillis()
+        for (rs in state.value.regions) {
+          val downloading = rs.phase == RegionPhase.DOWNLOADING || (rs.updating && rs.phase == RegionPhase.READY)
+          if (!downloading) continue
+          val since = lastProgressAt.getOrPut(rs.def.id) { now }
+          if (now - since < STALL_MS) continue
+          regionDownloading(rs.def.id)?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+          val reason = lastError[rs.def.id] ?: app.drivr.i18n.L10n.s(app.drivr.R.string.offline_err_no_answer)
+          modify(rs.def.id) {
+            if (it.updating && it.phase == RegionPhase.READY) it.copy(updating = false, error = reason)
+            else it.copy(phase = RegionPhase.FAILED, error = reason)
+          }
+        }
+      }
+    }
+  }
+
+  private fun describe(reason: String, message: String): String {
+    val r = app.drivr.i18n.L10n
+    return when (reason) {
+      OfflineRegionError.REASON_CONNECTION -> r.s(app.drivr.R.string.offline_err_connection)
+      OfflineRegionError.REASON_SERVER -> r.s(app.drivr.R.string.offline_err_server, message.take(80))
+      OfflineRegionError.REASON_NOT_FOUND -> r.s(app.drivr.R.string.offline_err_not_found)
+      else -> message.take(120).ifBlank { reason }
     }
   }
 
@@ -199,8 +254,11 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
     r.setObserver(object : OfflineRegion.OfflineRegionObserver {
       override fun onStatusChanged(status: OfflineRegionStatus) = onStatus(def, r, status, isFresh())
       override fun onError(error: OfflineRegionError) {
-        // MapLibre retries network errors by itself; say so, don't stop.
-        modify(def.id) { it.copy(error = error.message.ifBlank { error.reason }) }
+        // MapLibre retries by itself; show why it is retrying. If nothing moves for STALL_MS the
+        // watchdog stops the download and offers Retry with this reason.
+        Log.w(TAG, "${def.id}: ${error.reason} ${error.message}")
+        lastError[def.id] = describe(error.reason, error.message)
+        modify(def.id) { it.copy(error = lastError[def.id]) }
       }
       override fun mapboxTileCountLimitExceeded(limit: Long) {
         modify(def.id) { it.copy(phase = RegionPhase.FAILED, error = "Tile limit $limit") }
@@ -218,10 +276,12 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
   }
 
   private fun onStatus(def: RegionDef, r: OfflineRegion, status: OfflineRegionStatus, isFresh: Boolean) {
+    lastProgressAt[def.id] = System.currentTimeMillis()
+    if (status.completedResourceCount > 0) lastError.remove(def.id)
     if (!status.isComplete) {
       if (isFresh) modify(def.id) { it.copy(updating = true, progress = fraction(status)) }
       else modify(def.id) { s ->
-        s.copy(progress = fraction(status), mapBytes = status.completedResourceSize,
+        s.copy(progress = fraction(status), mapBytes = status.completedResourceSize, error = lastError[def.id],
             phase = if (s.phase == RegionPhase.PAUSED || s.phase == RegionPhase.WAITING_WIFI) s.phase else RegionPhase.DOWNLOADING)
       }
       return
@@ -341,6 +401,7 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
       val rs = s.regionFor(def.id) ?: continue
       if (rs.phase == RegionPhase.PAUSED || rs.phase == RegionPhase.INDEXING || rs.phase == RegionPhase.FAILED && !rs.updating) continue
       if (rs.phase == RegionPhase.READY && !rs.updating) continue
+      if (allowed && rs.phase != RegionPhase.DOWNLOADING) lastProgressAt[def.id] = System.currentTimeMillis()
       r.setDownloadState(if (allowed) OfflineRegion.STATE_ACTIVE else OfflineRegion.STATE_INACTIVE)
       if (rs.phase != RegionPhase.READY) modify(def.id) { it.copy(phase = if (allowed) RegionPhase.DOWNLOADING else RegionPhase.WAITING_WIFI) }
     }
@@ -394,8 +455,17 @@ class OfflineMaps(private val context: Context, val searchFiles: SearchIndexFile
 
   companion object {
     private const val TAG = "OfflineMaps"
-    /** The day style; the night style uses the same tiles and fonts, so it works offline too. */
-    const val STYLE_URL = "asset://drivr-style.json"
+    /**
+     * The style MapLibre reads to know what to download. It must be an http(s) URL: the offline
+     * downloader fetches it over the network and can't open `asset://` (with an asset style every
+     * download failed on its very first request and stayed at 0 %). OpenFreeMap's Positron uses the
+     * same tile source (`https://tiles.openfreemap.org/planet`) and font host as Drivr's own day and
+     * night styles, with the same fonts (Noto Sans Regular and Bold) plus Italic, so everything
+     * Drivr's map needs is in the download and the map looks the same offline.
+     */
+    const val STYLE_URL = "https://tiles.openfreemap.org/styles/positron"
+    /** No progress for this long while it should be downloading: stop and say why. */
+    const val STALL_MS = 60_000L
     private const val TILE_IDS =
         "SELECT t.id FROM region_tiles rt JOIN tiles t ON t.id = rt.tile_id WHERE rt.region_id = ? AND t.z = 14"
   }

@@ -477,4 +477,12 @@
     <string name="settings_share_name_sub">Affiché sur la page de suivi</string>
     <string name="settings_share_relay">Serveur relais (ntfy)</string>
     <string name="settings_share_relay_sub">Chiffré de bout en bout : le serveur ne voit aucune position. Vide = ntfy.sh (gratuit, public)</string>
+    <string name="offline_status_starting">Démarrage du téléchargement…</string>
+    <string name="offline_status_retrying_reason">Nouvel essai : %1$s</string>
+    <string name="offline_status_failed_reason">Arrêté à %1$d %% : %2$s</string>
+    <string name="offline_status_update_failed">Prête · mise à jour arrêtée : %1$s</string>
+    <string name="offline_err_no_answer">le serveur de cartes ne répond pas</string>
+    <string name="offline_err_connection">pas de connexion au serveur de cartes</string>
+    <string name="offline_err_server">erreur du serveur de cartes %1$s</string>
+    <string name="offline_err_not_found">des fichiers de carte manquent sur le serveur</string>
 </resources>

@@ -48,6 +48,7 @@ data class OfflineMapsActions(
     val onPause: (RegionDef) -> Unit = {},
     val onResume: (RegionDef) -> Unit = {},
     val onUpdate: (RegionDef) -> Unit = {},
+    val onRetry: (RegionDef) -> Unit = {},
     val onDelete: (RegionDef) -> Unit = {},
     val onWifiOnly: (Boolean) -> Unit = {},
 )
@@ -111,8 +112,8 @@ private fun DownloadedRegion(r: RegionState, state: OfflineMapsState, actions: O
       when (r.phase) {
         RegionPhase.DOWNLOADING, RegionPhase.WAITING_WIFI -> SmallAction(stringResource(R.string.offline_pause)) { actions.onPause(r.def) }
         RegionPhase.PAUSED -> SmallAction(stringResource(R.string.offline_resume)) { actions.onResume(r.def) }
-        RegionPhase.FAILED -> SmallAction(stringResource(R.string.offline_retry)) { actions.onUpdate(r.def) }
-        RegionPhase.READY -> if (!r.updating) SmallAction(stringResource(R.string.offline_update)) { actions.onUpdate(r.def) }
+        RegionPhase.FAILED -> SmallAction(stringResource(R.string.offline_retry)) { actions.onRetry(r.def) }
+        RegionPhase.READY -> if (!r.updating) SmallAction(stringResource(if (r.error != null) R.string.offline_retry else R.string.offline_update)) { actions.onUpdate(r.def) }
         RegionPhase.INDEXING -> {}
       }
       DeleteAction { actions.onDelete(r.def) }
@@ -136,12 +137,17 @@ private fun statusLine(r: RegionState, state: OfflineMapsState): Pair<String, Co
   return when {
     r.updating && r.phase == RegionPhase.READY ->
         stringResource(R.string.offline_status_updating, pct) to Drivr.textMuted
+    r.phase == RegionPhase.DOWNLOADING && r.error != null ->
+        stringResource(R.string.offline_status_retrying_reason, r.error) to Drivr.hint
+    r.phase == RegionPhase.DOWNLOADING && r.mapBytes == 0L -> stringResource(R.string.offline_status_starting) to Drivr.textMuted
     r.phase == RegionPhase.DOWNLOADING ->
-        stringResource(R.string.offline_status_downloading, pct, formatBytes(r.mapBytes)) + (r.error?.let { " · " + stringResource(R.string.offline_status_retrying) } ?: "") to Drivr.textMuted
+        stringResource(R.string.offline_status_downloading, pct, formatBytes(r.mapBytes)) to Drivr.textMuted
     r.phase == RegionPhase.WAITING_WIFI -> stringResource(R.string.offline_status_waiting_wifi, pct) to Drivr.hint
     r.phase == RegionPhase.PAUSED -> stringResource(R.string.offline_status_paused, pct) to Drivr.textMuted
     r.phase == RegionPhase.INDEXING -> stringResource(R.string.offline_status_indexing, pct) to Drivr.textMuted
-    r.phase == RegionPhase.FAILED -> stringResource(R.string.offline_status_failed) to Drivr.hint
+    r.phase == RegionPhase.FAILED ->
+        (r.error?.let { stringResource(R.string.offline_status_failed_reason, pct, it) } ?: stringResource(R.string.offline_status_failed)) to Drivr.hint
+    r.phase == RegionPhase.READY && r.error != null -> stringResource(R.string.offline_status_update_failed, r.error) to Drivr.hint
     else -> {
       val date = DateFormat.getDateInstance(DateFormat.MEDIUM, app.drivr.i18n.L10n.locale).format(Date(r.downloadedAtMs))
       stringResource(R.string.offline_status_ready, formatBytes(r.mapBytes + r.searchBytes), formatCount(r.addresses), date) to Drivr.ok

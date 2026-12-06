@@ -41,6 +41,17 @@ class OfflineMapsScreenshotTest {
 
   @Test fun offlineMaps() = paparazzi.snapshot { OfflineMapsScreen(state, OfflineMapsActions(), {}) }
 
+  /** A download that stopped, with the reason and Retry; one starting; an update that stopped. */
+  @Test fun offlineMapsErrors() {
+    val s = state.copy(regions = listOf(
+        RegionState(OfflineRegions.byId("nl-ut")!!, RegionPhase.READY, 1f, mapBytes = 61_000_000, searchBytes = 11_000_000, addresses = 612_000, downloadedAtMs = day, error = "no connection to the map server"),
+        RegionState(OfflineRegions.byId("nl-ge")!!, RegionPhase.FAILED, 0.12f, mapBytes = 18_000_000, downloadedAtMs = day, error = "the map server is not answering"),
+        RegionState(OfflineRegions.byId("nl-nh")!!, RegionPhase.DOWNLOADING, 0f, downloadedAtMs = day),
+        RegionState(OfflineRegions.byId("nl-zh")!!, RegionPhase.DOWNLOADING, 0.3f, mapBytes = 30_000_000, downloadedAtMs = day, error = "no connection to the map server"),
+    ))
+    paparazzi.snapshot { OfflineMapsScreen(s, OfflineMapsActions(), {}) }
+  }
+
   @Test fun offlineMapsWaitingForWifiNl() {
     TestStrings.install(XmlStrings("values-nl"))
     paparazzi.unsafeUpdateConfig(deviceConfig = device.copy(locale = "nl"))

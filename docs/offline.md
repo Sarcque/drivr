@@ -18,13 +18,16 @@ The estimates come from the number of tiles × the average OpenFreeMap tile size
 (120 random tiles per zoom level, measured November 2026), plus about a fifth for the search
 index. The real size shows once an area is on the phone.
 
-- **Map tiles.** MapLibre's own offline database downloads every tile (zoom 0–14, the deepest
+- **Map tiles.** MapLibre's own offline database downloads every tile (it is told what to fetch
+  through OpenFreeMap's Positron style URL: the downloader only reads http(s) styles, and Positron
+  has the same tile source, font host and fonts as Drivr's styles) (zoom 0–14, the deepest
   OpenFreeMap has; the map draws 15+ from 14), the fonts and the style for the area. The map uses
   the same database online and offline, so a downloaded area looks exactly the same without a
   connection, day and night style alike (same tiles, same fonts). Overlapping areas (the
   Netherlands and Utrecht) share their tiles instead of storing them twice.
 - **Wi-Fi only** (on by default): on mobile data a download waits and carries on by itself on
-  Wi-Fi. Pause and resume by hand too. A download that was running when the app closed carries
+  Wi-Fi. Pause and resume by hand too. A download that makes no progress for a minute stops and
+  says why ("no connection to the map server", "the map server is not answering"…) with Retry. A download that was running when the app closed carries
   on when it opens again.
 - **Update** downloads a fresh copy next to the old one; the old copy stays usable until the new
   one is complete and indexed, then it is deleted. **Delete** (two taps) frees the space.
