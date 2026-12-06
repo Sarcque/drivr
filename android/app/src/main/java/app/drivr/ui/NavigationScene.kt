@@ -178,6 +178,9 @@ fun NavigationScene(viewModel: DrivrViewModel) {
         if (uri != null && place != null) viewModel.addPlacePhoto(place, uri)
       }
   var showSettings by rememberSaveable { mutableStateOf(false) }
+  var showOfflineMaps by rememberSaveable { mutableStateOf(false) }
+  // Downloaded map areas: also resumes unfinished downloads when the app starts.
+  val offlineMaps by remember { app.drivr.AppModule.offlineMaps.also { it.start() }.state }.collectAsState()
 
   // "Hey Drivr": microphone only while Drivr is on screen, permission asked when switched on.
   val voice by viewModel.voice.collectAsState()
@@ -225,7 +228,8 @@ fun NavigationScene(viewModel: DrivrViewModel) {
       context.startActivity(android.content.Intent.createChooser(send, shareLabel))
     }
   }
-  androidx.activity.compose.BackHandler(enabled = showSettings) { showSettings = false }
+  androidx.activity.compose.BackHandler(enabled = showSettings && !showOfflineMaps) { showSettings = false }
+  androidx.activity.compose.BackHandler(enabled = showOfflineMaps) { showOfflineMaps = false }
   androidx.activity.compose.BackHandler(enabled = showTurns) { showTurns = false }
 
   LaunchedEffect(viewModel) {
@@ -729,6 +733,24 @@ fun NavigationScene(viewModel: DrivrViewModel) {
                   onDownload = viewModel::downloadSpeechModel,
                   onDelete = viewModel::deleteSpeechModels,
               ),
+          offline = offlineMaps,
+          onOfflineMaps = { showOfflineMaps = true },
+      )
+    }
+    if (showSettings && showOfflineMaps) {
+      val om = app.drivr.AppModule.offlineMaps
+      OfflineMapsScreen(
+          state = offlineMaps,
+          actions =
+              OfflineMapsActions(
+                  onDownload = om::download,
+                  onPause = om::pause,
+                  onResume = om::resume,
+                  onUpdate = om::update,
+                  onDelete = om::delete,
+                  onWifiOnly = om::setWifiOnly,
+              ),
+          onClose = { showOfflineMaps = false },
       )
     }
     if (confirmEnd && navigating) {

@@ -8,9 +8,16 @@ Static page, no build step: `index.html`, `styles.css`, `main.js` and `assets/`.
   GitHub Actions.
 - Language: English by default, Dutch when the browser is Dutch or the NL toggle is picked. Dutch
   strings live in `main.js` (`NL`); the English ones are the HTML itself.
-- Media: the video loops in `assets/media` are cut from the promo film (1280 px, H.264, no audio);
-  `drivr-film.mp4` is the full film at 720p with English captions. App screens in
-  `assets/screens` are the Paparazzi snapshots from `android/app/src/test/snapshots`, as WebP.
+- Media: every clip is the drive from the Jaarbeurs, Utrecht to the Rijksmuseum, Amsterdam on a real
+  Valhalla route (OSM), rendered frame by frame with MapLibre GL in Drivr's own style
+  (`style/drivr-style.json`, the night clip with `drivr-style-night.json`) and the app's own layers and
+  driving overlay ported from the Compose code: route line and chevrons, turn arrow, chevron puck, lane
+  banner and lane advice, traffic card and jam countdown, speed and arrival cards, driving zoom. The
+  drive and the jam are simulated. Clips with a banner come in English and Dutch (`*.en.mp4`,
+  `*.nl.mp4`, picked by the page language); the hero and the junction background have no overlay. `drivr-film.mp4` strings the clips
+  together with the AR snapshots, with English and Dutch captions. App screens in `assets/screens` are
+  the Paparazzi snapshots from `android/app/src/test/snapshots`, as WebP, except `lang-*.webp`, which
+  come from the same renderer in portrait.
 - Fonts: Overpass and Overpass Mono (SIL Open Font License), self-hosted.
 - Download button: `https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk`.
 - Live location: `live/index.html` is the page people open from a link shared in the app
