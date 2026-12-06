@@ -64,17 +64,17 @@ class RouteChoiceScreenshotTest {
 
   /**
    * West of Utrecht to Apeldoorn with the A12 closed for the weekend (Sat 6 Dec 2026, real NDW and
-   * Valhalla data, see RoadClosureTest): the open way around first, the closed ones marked.
+   * Valhalla data, see RoadClosureTest): only open ways are offered, all around the closure.
    */
   @Test
   fun route_choice_a12_closed_nl() {
     app.drivr.i18n.TestStrings.install(app.drivr.i18n.XmlStrings("values-nl"))
     paparazzi.unsafeUpdateConfig(deviceConfig = device.copy(locale = "nl"))
     val f = app.drivr.traffic.ClosureFixture()
-    val labels = listOf(f.around) + f.valhalla.take(2)
+    val labels = listOf(f.around, "around, alternative 1", "around, alternative 2")
     val via = f.via(labels)
     val options =
-        labels.mapIndexed { i, l -> f.score(l).copy(via = via[i], aroundJam = l == f.around, aroundClosure = l == f.around) }
+        labels.mapIndexed { i, l -> f.score(l).copy(via = via[i], aroundJam = true, aroundClosure = true) }
             .sortedWith(compareBy(app.drivr.traffic.RouteChoice.QUICKEST_OPEN_FIRST) { it })
     // Just the card: the map behind it would be another trip.
     paparazzi.snapshot {

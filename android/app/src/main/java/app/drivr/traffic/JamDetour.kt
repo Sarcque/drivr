@@ -8,6 +8,13 @@ import kotlin.math.hypot
 data class AvoidPoint(val at: LatLon, val headingDeg: Double)
 
 /**
+ * What one request for a way around asks the routing engine to skip: [points] (Valhalla
+ * `exclude_locations`, one carriageway each) and [boxes] (small squares for `exclude_polygons`,
+ * whatever road runs through them, for when points alone don't do it).
+ */
+data class Avoid(val points: List<AvoidPoint>, val boxes: List<LatLon> = emptyList())
+
+/**
  * Valhalla routes without live traffic, and its alternatives are picked without it too: when all
  * of them share the jammed motorway, there is nothing to choose from. This asks for a way around
  * on purpose. The jammed (or closed) stretches of the quickest route are turned into points the
@@ -103,11 +110,109 @@ object JamDetour {
   fun secondTry(previous: List<AvoidPoint>, aroundRoute: List<LatLon>, events: List<TrafficEvent>): List<AvoidPoint>? {
     val (_, closures) = RouteChoice.traffic(aroundRoute, events)
     if (closures == 0) return null
-    val more = avoidPointsFor(aroundRoute, events.filter { it.kind == TrafficKind.ROAD_CLOSED })
+    val more =
+        avoidPointsFor(aroundRoute, events.filter { it.kind == TrafficKind.ROAD_CLOSED }).filter { p ->
+          previous.none { metres(it.at, p.at) < 50 && angle(it.headingDeg, p.headingDeg) < 30 }
+        }
     if (more.isEmpty()) return null
     val room = SERVER_LIMIT - previous.size
     if (room <= 0) return null
     return previous + more.take(room)
+  }
+
+  /** Requests for a way around, at most: points, more points, then boxes. */
+  const val MAX_TRIES = 4
+
+  /** Half the side of a box on a closed road: 25 m covers the carriageway and the one beside it. */
+  const val BOX_HALF_M = 25.0
+
+  /** Valhalla's default outline limit for all exclude polygons together is 10 km. */
+  const val MAX_BOXES = 30
+
+  /**
+   * Asks [ask] for ways around the costly traffic on [quickest] until one has no closure on it, and
+   * returns it; if none is open after [MAX_TRIES], the one with the fewest closures (null when no
+   * answer came at all, or there was nothing to avoid).
+   *
+   * 1. Points on the closed carriageways and the jams ([avoidPointsFor]).
+   * 2. When the answer still hits a closure, those closures' points too ([secondTry]), again.
+   * 3. When points don't get us off the closed road (the server ignores or mis-snaps them, or
+   *    there is no room for more), small boxes on every closed line seen so far, so no road
+   *    through them can be used at all.
+   *
+   * A closed road is never something to drive over: this keeps trying before giving up.
+   */
+  suspend fun <R> findOpenWay(
+      quickest: List<LatLon>,
+      events: List<TrafficEvent>,
+      geometryOf: (R) -> List<LatLon>,
+      log: (String) -> Unit = {},
+      /** False once there's no time for another try: the best answer so far is returned. */
+      moreTime: () -> Boolean = { true },
+      ask: suspend (Avoid) -> R?,
+  ): R? {
+    var points = avoidPointsFor(quickest, events)
+    if (points.isEmpty()) return null
+    val closedLines = LinkedHashMap<String, List<LatLon>>()
+    fun remember(route: List<LatLon>) {
+      val costly = RouteChoice.costly(route, events)
+      val stretches = RouteChoice.closedStretches(costly)
+      (costly.filter { it.event.kind == TrafficKind.ROAD_CLOSED } + RouteChoice.closuresAlongside(route, events, stretches))
+          .forEach { closedLines[it.event.id] = it.event.geometry }
+    }
+    remember(quickest)
+    var best: R? = null
+    var bestClosures = Int.MAX_VALUE
+    var boxes = emptyList<LatLon>()
+    for (attempt in 1..MAX_TRIES) {
+      if (attempt > 1 && !moreTime()) break
+      val avoid = Avoid(points, boxes)
+      val answer = ask(avoid)
+      if (answer == null) {
+        log("Way around, try $attempt (${points.size} points, ${boxes.size} boxes): no answer")
+        // A server that refuses the points may still take boxes (without the points).
+        if (boxes.isNotEmpty() || closedLines.isEmpty()) break
+        boxes = boxesOn(closedLines.values)
+        points = emptyList()
+        continue
+      }
+      val route = geometryOf(answer)
+      val (_, closures) = RouteChoice.traffic(route, events)
+      log("Way around, try $attempt (${points.size} points, ${boxes.size} boxes): $closures closed stretch(es)")
+      if (closures < bestClosures) {
+        best = answer
+        bestClosures = closures
+      }
+      if (closures == 0) return answer
+      remember(route)
+      val more = if (boxes.isEmpty()) secondTry(points, route, events) else null
+      if (more != null && more.size > points.size) {
+        points = more
+      } else {
+        val next = boxesOn(closedLines.values)
+        if (next == boxes || next.isEmpty()) break
+        boxes = next
+      }
+    }
+    return best
+  }
+
+  /**
+   * Box centres on [lines] (closed carriageways): a quarter, half and three quarters along each,
+   * so no route can use the closed road, but the junctions at its ends stay open.
+   */
+  fun boxesOn(lines: Collection<List<LatLon>>): List<LatLon> {
+    val out = ArrayList<LatLon>()
+    for (l in lines) {
+      if (l.size < 2) continue
+      val line = Line(l)
+      val fractions = if (line.length < 600) listOf(0.5) else listOf(0.25, 0.5, 0.75)
+      for (f in fractions) {
+        val p = line.at(line.length * f)?.at ?: continue
+        if (out.none { metres(it, p) < 2 * BOX_HALF_M }) out += p
+      }
+    }
+    return out.take(MAX_BOXES)
   }
 
   /**

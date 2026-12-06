@@ -462,7 +462,7 @@ class DrivrViewModel(
         // even the quickest is stuck in a jam, ask for a way around it. Going into Germany over a
         // checkpoint, also ask for a way around that and for live check reports.
         val around = aroundJams(from, waypoints, routes)
-        val ranked = withBorderChecks(from, waypoints, routes + listOfNotNull(around), around)
+        val ranked = withBorderChecks(from, waypoints, routes + around, around)
         beginTrip(ranked, dest, name, simulate, stops)
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -474,7 +474,11 @@ class DrivrViewModel(
   }
 
   /** Starts driving the first of [ranked]; the others are offered in the route choice card. */
-  private fun beginTrip(ranked: List<RouteOption>, dest: Waypoint, name: String?, simulate: Boolean, stops: List<Place>) {
+  /** A closed road is not a choice: with an open way, closed ones aren't offered or driven. */
+  private fun openFirst(ranked: List<RouteOption>): List<RouteOption> = ranked.filter { it.score.closures == 0 }.ifEmpty { ranked }
+
+  private fun beginTrip(all: List<RouteOption>, dest: Waypoint, name: String?, simulate: Boolean, stops: List<Place>) {
+    val ranked = openFirst(all)
     val route = ranked.first().route
     Log.i(TAG, "Route: ${route.geometry.size} points, ${route.distance.toInt()} m, ${ranked.size} option(s)")
     clearFasterRoute()
@@ -512,23 +516,28 @@ class DrivrViewModel(
       waypoints: List<Waypoint>,
       routes: List<uniffi.ferrostar.Route>,
       quickest: List<LatLon>? = null,
-  ): uniffi.ferrostar.Route? {
+  ): List<uniffi.ferrostar.Route> {
     val events = traffic.events.value
-    if (events.isEmpty()) return null
-    val geometry = quickest ?: rankRoutes(routes, events).firstOrNull()?.geometry ?: return null
-    val points = app.drivr.traffic.JamDetour.avoidPointsFor(geometry, events)
-    if (points.isEmpty()) return null
+    if (events.isEmpty()) return emptyList()
+    val geometry = quickest ?: rankRoutes(routes, events).firstOrNull()?.geometry ?: return emptyList()
+    if (app.drivr.traffic.JamDetour.worthAvoiding(geometry, events).isEmpty()) return emptyList()
     if (quickest == null) _routeStatus.value = RouteStatus.Loading(L10n.s(R.string.route_checking_traffic))
-    suspend fun ask(p: List<app.drivr.traffic.AvoidPoint>) =
-        runCatching { alternatives.around(from, waypoints, p) }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "No route around the traffic", it) }
-            .getOrNull()
-    val first = withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) { ask(points) }
-    // Still into a closure (another carriageway of it, or the next one along): once more, skipping
-    // that too. Keep the first answer when the second gives nothing.
-    val more = first?.let { app.drivr.traffic.JamDetour.secondTry(points, it.geometry.map { p -> LatLon(p.lat, p.lng) }, events) }
-    val around = more?.let { withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) { ask(it) } } ?: first
-    Log.i(TAG, "Around traffic: ${points.size} points excluded, route ${if (around == null) "none" else "${around.distance.toInt()} m"}")
+    // Keep asking until the way around is really open (or the time is up): a closed road is never
+    // something to drive over. Each try has its own timeout; the whole search at most twice that.
+    val deadline = System.currentTimeMillis() + 2 * JAM_DETOUR_TIMEOUT_MS
+    val around =
+        app.drivr.traffic.JamDetour.findOpenWay(
+            geometry, events, { r: List<uniffi.ferrostar.Route> -> r.first().geometry.map { LatLon(it.lat, it.lng) } }, { Log.i(TAG, it) },
+            moreTime = { deadline - System.currentTimeMillis() > 2_000 },
+        ) { avoid ->
+          withTimeoutOrNull(minOf(JAM_DETOUR_TIMEOUT_MS, (deadline - System.currentTimeMillis()).coerceAtLeast(2_000))) {
+            runCatching { alternatives.around(from, waypoints, avoid) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "No route around the traffic", it) }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+          }
+        }.orEmpty()
+    Log.i(TAG, "Around traffic: ${around.size} route(s)${around.firstOrNull()?.let { ", first ${it.distance.toInt()} m" } ?: ""}")
     return around
   }
 
@@ -536,7 +545,7 @@ class DrivrViewModel(
       from: UserLocation,
       waypoints: List<Waypoint>,
       routes: List<uniffi.ferrostar.Route>,
-      aroundJam: uniffi.ferrostar.Route? = null,
+      aroundJam: List<uniffi.ferrostar.Route> = emptyList(),
   ): List<RouteOption> {
     val st = settingsStore.state.value
     val events = traffic.events.value
@@ -661,7 +670,7 @@ class DrivrViewModel(
           val around = async { aroundJams(from, waypoints, emptyList(), quickest = currentGeometry) }
           alts.await() to around.await()
         }
-    val routes = alts.orEmpty() + listOfNotNull(around)
+    val routes = alts.orEmpty() + around
     if (routes.isEmpty()) return
     val events = traffic.events.value
     val (delay, closures) = RouteChoice.traffic(currentGeometry, events)
@@ -1110,10 +1119,14 @@ class DrivrViewModel(
                           .getOrThrow()
                           .filter { it.geometry.size >= 2 }
                   if (routes.isEmpty()) error(L10n.s(R.string.route_none))
-                  withBorderChecks(from, waypoints, routes)
+                  // Same as starting a trip directly: when the routes run into a closure or a big
+                  // jam, ask for a way around it (this used to be missing here, so the planner
+                  // offered only Valhalla's routes, all over the closed A12).
+                  val around = aroundJams(from, waypoints, routes)
+                  withBorderChecks(from, waypoints, routes + around, around)
                 }
             if (_plan.value.to?.id != to.id || !_plan.value.open) return@launch
-            _plan.value = _plan.value.copy(options = ranked.take(3), selected = 0)
+            _plan.value = _plan.value.copy(options = openFirst(ranked).take(3), selected = 0)
             _routeStatus.value = RouteStatus.Idle
             _planRoutesReady.tryEmit(Unit)
           } catch (e: kotlinx.coroutines.CancellationException) {

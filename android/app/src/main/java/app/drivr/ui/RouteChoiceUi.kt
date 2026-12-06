@@ -150,7 +150,7 @@ fun RouteChoiceCard(
           o.border?.let { BorderLines(it, o.borderDelaySeconds) }
         }
         val extra = o.driveSeconds - fastest
-        if (i == fastestIndex) {
+        if (i == fastestIndex && o.closures == 0) {
           Text(stringResource(R.string.route_choice_fastest), color = Drivr.ok, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         } else if (o.closures > 0 && anyOpen) {
           // Closed: the red line says it all, a time difference would only mislead.
