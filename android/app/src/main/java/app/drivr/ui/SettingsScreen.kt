@@ -63,10 +63,13 @@ fun SettingsScreen(
     recordedTrips: List<app.drivr.location.TripFiles.Trip>? = null,
     onClearRecents: () -> Unit = {},
     voice: VoiceSettingsState = VoiceSettingsState(),
+    /** Downloaded map areas, for the "Offline maps" row. */
+    offline: app.drivr.offline.OfflineMapsState = app.drivr.offline.OfflineMapsState(),
+    onOfflineMaps: () -> Unit = {},
 ) {
   var disclaimer by remember { mutableStateOf(showChecksDisclaimer) }
   Box(modifier.fillMaxSize()) {
-  SettingsContent(settings, onChange, onClose, musicAccess, onMusicAccess, language, onLanguage, saved, onEditSaved, onClearSaved, onClearRecents, voice, recordedTrips) { disclaimer = true }
+  SettingsContent(settings, onChange, onClose, musicAccess, onMusicAccess, language, onLanguage, saved, onEditSaved, onClearSaved, onClearRecents, voice, recordedTrips, offline, onOfflineMaps) { disclaimer = true }
   if (disclaimer) {
     ChecksDisclaimer(
         onCancel = { disclaimer = false },
@@ -133,6 +136,8 @@ private fun SettingsContent(
     onClearRecents: () -> Unit,
     voice: VoiceSettingsState,
     recordedTrips: List<app.drivr.location.TripFiles.Trip>?,
+    offline: app.drivr.offline.OfflineMapsState,
+    onOfflineMaps: () -> Unit,
     askDisclaimer: () -> Unit,
 ) {
   Column(Modifier.fillMaxSize().background(Color(0xFF0E1013)).statusBarsPadding().navigationBarsPadding()) {
@@ -209,6 +214,15 @@ private fun SettingsContent(
                       .clickable { onChange { it.copy(units = u) } }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
           }
+        }
+      }
+      Section(stringResource(R.string.offline_section)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onOfflineMaps).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.offline_title), color = Drivr.text, fontSize = 16.sp)
+            Text(offlineMapsSummary(offline), color = Drivr.textMuted, fontSize = 13.sp)
+          }
+          Text("›", color = Drivr.accent, fontSize = 22.sp)
         }
       }
       Section(stringResource(R.string.settings_developer)) {
@@ -339,7 +353,7 @@ private fun SavedRow(title: String, place: app.drivr.places.Place?, onEdit: () -
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
   Column {
     Text(title.uppercase(), color = Drivr.textMuted, fontSize = 12.sp, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Drivr.card)) { content() }
@@ -347,7 +361,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Toggle(title: String, subtitle: String, value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, subtitle: String, value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
   Row(
       Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!value) }.padding(horizontal = 16.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,

@@ -237,7 +237,7 @@ class BasicsScreenshotTest {
   /** Settings, further down: Developer › Test drive button (off by default). */
   @Test
   fun settings_developer() {
-    paparazzi.snapshot { ScrolledSettings(offset = 1325) }
+    paparazzi.snapshot { ScrolledSettings(offset = 1437) }
   }
 
   /** Settings › Developer › Record trips: every trip its own file, each with a share button. */
@@ -256,7 +256,7 @@ class BasicsScreenshotTest {
             t("f", day - 4 * 86_400_000, 8, "Hoevelaken", 410),
             t("g", day - 5 * 86_400_000, 19, "Soest", 1200),
         )
-    paparazzi.snapshot { ScrolledSettings(offset = 1700, settings = Settings(avoidTolls = true, recordTrips = true), trips = trips) }
+    paparazzi.snapshot { ScrolledSettings(offset = 1812, settings = Settings(avoidTolls = true, recordTrips = true), trips = trips) }
   }
 
   /** The settings screen as if scrolled down by [offset] dp (Paparazzi can't scroll). */

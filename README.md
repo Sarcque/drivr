@@ -36,6 +36,12 @@ What works today:
   map always shows 10+ seconds of road ahead, and in again ~15 s before a turn or exit so the
   junction is in view. Eased over a couple of seconds; pinching the map turns it off until the
   camera follows the car again.
+- Offline maps and search (Settings › Offline maps, `offline/`): download the Netherlands, a
+  province, Belgium or Luxembourg (size shown first; Wi-Fi only by default; pause, update,
+  delete). The map looks the same without a connection, and the phone builds a search index from
+  the downloaded tiles (towns, streets, every house number, named places), used when there is no
+  connection or Photon fails. Routing still needs a connection; the plan for on-device Valhalla is
+  in [docs/offline.md](docs/offline.md).
 - Trip recorder (Settings › Developer › Record trips, off by default): one file per trip on the
   phone with every raw GPS fix, the filtered position and what the screen showed (instruction,
   distance, speed, off-route, zoom), in JSON Lines. **Share last trip** sends it, so a drive that
