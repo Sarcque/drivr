@@ -46,6 +46,13 @@ What works today:
   carriageway). That route is scored with live traffic like the others and only offered as
   "Around the traffic" when it really is quicker, at the start and in the faster-route check while
   driving.
+- Road closures (`traffic/RouteChoice.kt`): a closure only counts when NDW's line lies on the
+  carriageway we drive (within 10 m over 80% of it, so not the parallel carriageway ~18 m beside
+  it), when it is in force now (NDW's valid and exception periods, e.g. nights only), and
+  overlapping reports of one closure count once. The way around excludes the closed carriageway
+  and every closed carriageway beside it, and asks once more if the answer still hits a closure.
+  Open routes always rank above closed ones, which keep their own driving time and are marked
+  "Road closed on this route"; the way around is labelled "Around the road closure".
 - Routing over several Valhalla servers (`routing/FailoverRouting.kt`): your own server or Stadia
   Maps first, a slow one overtaken after 2.5 s, a dead one skipped for a minute, the free FOSSGIS
   server always last.

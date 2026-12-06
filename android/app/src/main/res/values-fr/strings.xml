@@ -199,6 +199,7 @@
     <string name="route_choice_via">par %1$s</string>
     <string name="route_choice_traffic_delay">%1$s de retard (trafic)</string>
     <string name="route_choice_around_jam">Contourne le bouchon</string>
+    <string name="route_choice_around_closure">Contourne la fermeture</string>
     <string name="route_choice_closed">Route fermée sur cet itinéraire</string>
     <string name="route_choice_fastest">Plus rapide</string>
     <string name="route_choice_same_time">Même durée</string>

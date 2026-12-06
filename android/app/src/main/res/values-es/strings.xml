@@ -199,6 +199,7 @@
     <string name="route_choice_via">por %1$s</string>
     <string name="route_choice_traffic_delay">%1$s de retraso por tráfico</string>
     <string name="route_choice_around_jam">Evita el atasco</string>
+    <string name="route_choice_around_closure">Evita el corte</string>
     <string name="route_choice_closed">Carretera cortada en esta ruta</string>
     <string name="route_choice_fastest">Más rápida</string>
     <string name="route_choice_same_time">Mismo tiempo</string>

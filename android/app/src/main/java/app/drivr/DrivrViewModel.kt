@@ -237,7 +237,7 @@ class DrivrViewModel(
       combine(super.navigationUiState, traffic.events) { ui, events ->
             val route = if (ui.isNavigating()) remainingGeometry(ui) else null
             if (route == null || events.isEmpty()) emptyList()
-            else RouteTraffic.ahead(route.map { LatLon(it.lat, it.lng) }, events)
+            else RouteTraffic.aheadOnOurRoad(route.map { LatLon(it.lat, it.lng) }, events)
           }
           .flowOn(Dispatchers.Default)
           .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -519,12 +519,15 @@ class DrivrViewModel(
     val points = app.drivr.traffic.JamDetour.avoidPointsFor(geometry, events)
     if (points.isEmpty()) return null
     if (quickest == null) _routeStatus.value = RouteStatus.Loading(L10n.s(R.string.route_checking_traffic))
-    val around =
-        withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) {
-          runCatching { alternatives.around(from, waypoints, points) }
-              .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "No route around the traffic", it) }
-              .getOrNull()
-        }
+    suspend fun ask(p: List<app.drivr.traffic.AvoidPoint>) =
+        runCatching { alternatives.around(from, waypoints, p) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "No route around the traffic", it) }
+            .getOrNull()
+    val first = withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) { ask(points) }
+    // Still into a closure (another carriageway of it, or the next one along): once more, skipping
+    // that too. Keep the first answer when the second gives nothing.
+    val more = first?.let { app.drivr.traffic.JamDetour.secondTry(points, it.geometry.map { p -> LatLon(p.lat, p.lng) }, events) }
+    val around = more?.let { withTimeoutOrNull(JAM_DETOUR_TIMEOUT_MS) { ask(it) } } ?: first
     Log.i(TAG, "Around traffic: ${points.size} points excluded, route ${if (around == null) "none" else "${around.distance.toInt()} m"}")
     return around
   }

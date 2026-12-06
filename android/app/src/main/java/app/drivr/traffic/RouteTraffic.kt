@@ -95,6 +95,48 @@ object RouteTraffic {
     return out.sortedBy { it.distanceM }
   }
 
+  /**
+   * [ahead], but a closure only when it is on the carriageway we drive ([liesOn]), not on the
+   * parallel carriageway or a slip road next to it: for the warnings while driving.
+   */
+  fun aheadOnOurRoad(route: List<LatLon>, events: List<TrafficEvent>): List<TrafficAhead> =
+      ahead(route, events).filter { it.event.kind != TrafficKind.ROAD_CLOSED || !it.event.isLine || liesOn(route, it.event.geometry) }
+
+  /**
+   * True when [line] (an event's own geometry) really lies on [route]: at least [share] of it,
+   * sampled every ~25 m, within [toleranceM]. NDW's lines follow the road to a few metres, so
+   * this tells a closed parallel carriageway (A12 at Utrecht: ~18 m beside the main one) from the
+   * carriageway we drive, which the 35 m tolerance of [ahead] can't.
+   */
+  fun liesOn(route: List<LatLon>, line: List<LatLon>, toleranceM: Double = ON_ROAD_M, share: Double = 0.8): Boolean {
+    if (route.size < 2 || line.size < 2) return false
+    val origin = route.first()
+    val pts = route.map { toXY(it, origin) }
+    val cum = DoubleArray(pts.size)
+    for (i in 1 until pts.size) cum[i] = cum[i - 1] + dist(pts[i - 1], pts[i])
+    val g = line.map { toXY(it, origin) }
+    var total = 0
+    var on = 0
+    for (i in 0 until g.size - 1) {
+      val a = g[i]
+      val b = g[i + 1]
+      val n = maxOf(1, (dist(a, b) / 25.0).toInt())
+      for (k in 0 until n) {
+        val t = (k + 0.5) / n
+        val p = doubleArrayOf(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        val hit = nearest(pts, cum, p) ?: continue
+        // The part of a closure behind the car (we're inside it) says nothing either way.
+        if (hit.along < 1.0 && hit.offset > toleranceM) continue
+        total++
+        if (hit.offset <= toleranceM) on++
+      }
+    }
+    return total > 0 && on >= share * total
+  }
+
+  /** How close an event's line must follow the route to count as the same carriageway. */
+  const val ON_ROAD_M = 10.0
+
   private data class Hit(val along: Double, val offset: Double, val routeBearing: Double)
 
   private fun nearest(pts: List<DoubleArray>, cum: DoubleArray, p: DoubleArray): Hit? {

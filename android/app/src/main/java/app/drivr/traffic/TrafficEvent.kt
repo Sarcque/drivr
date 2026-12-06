@@ -32,10 +32,19 @@ data class TrafficEvent(
     val queueLengthM: Double? = null,
     val start: Instant? = null,
     val end: Instant? = null,
+    /**
+     * NDW's valid periods inside [start]..[end] (e.g. only nights, or only the weekend), and the
+     * periods it is not in force. Empty: the whole span counts.
+     */
+    val periods: List<ClosedRange<Instant>> = emptyList(),
+    val exceptions: List<ClosedRange<Instant>> = emptyList(),
 ) {
   val isLine
     get() = geometry.size >= 2
 
   fun isActive(now: Instant): Boolean =
-      (start == null || !start.isAfter(now)) && (end == null || end.isAfter(now))
+      (start == null || !start.isAfter(now)) &&
+          (end == null || end.isAfter(now)) &&
+          (periods.isEmpty() || periods.any { now in it }) &&
+          exceptions.none { now in it }
 }

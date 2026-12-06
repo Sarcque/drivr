@@ -122,7 +122,10 @@ fun rankRoutes(
         }
         RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay, aroundJam = r === aroundJam))
       }
-  return RouteChoice.distinct(scored.sortedBy { it.score.totalSeconds }, { it.geometry }) { a, b ->
+  // The way around was asked for because of a closure when the others run into one.
+  val closedElsewhere = scored.any { it.route !== aroundJam && it.score.closures > 0 }
+  val labelled = scored.map { if (it.route === aroundJam && closedElsewhere) it.copy(score = it.score.copy(aroundClosure = true)) else it }
+  return RouteChoice.distinct(labelled.sortedWith(compareBy(RouteChoice.QUICKEST_OPEN_FIRST) { it.score }), { it.geometry }) { a, b ->
     a.score.border?.crossing?.id == b.score.border?.crossing?.id
   }
 }

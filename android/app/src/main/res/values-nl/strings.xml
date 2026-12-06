@@ -199,6 +199,7 @@
     <string name="route_choice_via">via %1$s</string>
     <string name="route_choice_traffic_delay">%1$s vertraging door file</string>
     <string name="route_choice_around_jam">Om de file heen</string>
+    <string name="route_choice_around_closure">Om de afsluiting heen</string>
     <string name="route_choice_closed">Weg afgesloten op deze route</string>
     <string name="route_choice_fastest">Snelste</string>
     <string name="route_choice_same_time">Even snel</string>
