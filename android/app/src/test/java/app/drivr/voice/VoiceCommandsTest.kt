@@ -106,6 +106,8 @@ class VoiceCommandsTest {
             R.string.voice_ex_turn to VoiceCommand.NEXT_TURN,
             R.string.voice_ex_mute to VoiceCommand.MUTE,
             R.string.voice_ex_stop to VoiceCommand.STOP_NAVIGATION,
+            R.string.voice_ex_add_stop to VoiceCommand.ADD_A_STOP,
+            R.string.voice_ex_destination to VoiceCommand.DESTINATION,
         )
     assertEquals(app.drivr.ui.VOICE_EXAMPLES, expected.map { it.first })
     for ((folder, lang) in listOf("values" to "en", "values-nl" to "nl", "values-de" to "de", "values-fr" to "fr", "values-es" to "es")) {
@@ -127,6 +129,68 @@ class VoiceCommandsTest {
       assertTrue(phrases.contains("hey driver"))
       // Each phrase means what it says: none of them parses to a different command.
       for ((cmd, list) in g.commands) for (p in list) assertEquals("'$p'", cmd, g.command(CommandGrammar.normalise(p).split(' ')))
+    }
+  }
+
+  @Test
+  fun stops_and_picks_english() {
+    val g = CommandGrammar.ENGLISH
+    assertHeard(g, "hey driver add a stop", VoiceCommand.ADD_A_STOP)
+    assertHeard(g, "hey driver something to eat", VoiceCommand.FIND_FOOD)
+    assertHeard(g, "hey driver coffee", VoiceCommand.FIND_COFFEE)
+    assertHeard(g, "hey driver skip the stop", VoiceCommand.SKIP_STOP)
+    assertHeard(g, "hey driver navigate to", VoiceCommand.DESTINATION)
+    assertHeard(g, "hey driver drive to work", VoiceCommand.GO_WORK)
+    assertHeard(g, "hey driver take me home", VoiceCommand.GO_HOME)
+    assertHeard(g, "hey driver next turn", VoiceCommand.NEXT_TURN)
+    val second = g.parse("the second one")
+    assertEquals(VoiceCommand.PICK, second.command)
+    assertEquals(2, second.pick)
+    val add = g.parse("add the third one")
+    assertEquals(VoiceCommand.ADD_STOP, add.command)
+    assertEquals(3, add.pick)
+    assertEquals(VoiceCommand.ADD_STOP, g.parse("add the second stop").command)
+    assertEquals(VoiceCommand.DRIVE_THERE, g.parse("drive there").command)
+    assertEquals(VoiceCommand.MORE, g.parse("more").command)
+    assertNull("'that one' is no number", g.parse("add that one").pick)
+  }
+
+  @Test
+  fun stops_and_picks_dutch() {
+    val g = CommandGrammar.DUTCH
+    assertHeard(g, "hé driver stop toevoegen", VoiceCommand.ADD_A_STOP)
+    assertHeard(g, "hey driver iets eten", VoiceCommand.FIND_FOOD)
+    assertHeard(g, "hey driver koffie", VoiceCommand.FIND_COFFEE)
+    assertHeard(g, "hey driver sla de stop over", VoiceCommand.SKIP_STOP)
+    assertHeard(g, "hey driver navigeer naar", VoiceCommand.DESTINATION)
+    assertHeard(g, "hey driver rij naar huis", VoiceCommand.GO_HOME)
+    assertHeard(g, "hey driver rij naar mijn werk", VoiceCommand.GO_WORK)
+    assertHeard(g, "hey driver zoek een tankstation", VoiceCommand.FIND_FUEL)
+    assertHeard(g, "hey driver volgende afslag", VoiceCommand.NEXT_TURN)
+    // "een" is also the word "a": only "nummer een" is a number.
+    assertNull(g.parse("zoek een tankstation").pick)
+    val second = g.parse("de tweede")
+    assertEquals(VoiceCommand.PICK, second.command)
+    assertEquals(2, second.pick)
+    val add = g.parse("de derde toevoegen")
+    assertEquals(VoiceCommand.ADD_STOP, add.command)
+    assertEquals(3, add.pick)
+    val drive = g.parse("rij erheen")
+    assertEquals(VoiceCommand.DRIVE_THERE, drive.command)
+    assertEquals(VoiceCommand.MORE, g.parse("meer").command)
+    assertEquals(VoiceCommand.YES, g.parse("ja").command)
+  }
+
+  /** Every "add the second one" combination the recogniser may return parses to that. */
+  @Test
+  fun numbered_actions_in_the_grammar_parse() {
+    for (g in listOf(CommandGrammar.ENGLISH, CommandGrammar.DUTCH, CommandGrammar.GERMAN, CommandGrammar.FRENCH, CommandGrammar.SPANISH)) {
+      for (phrase in g.recogniserPhrases()) {
+        val h = g.parse(phrase)
+        if (h.pick != null && !h.woke) {
+          assertTrue("'$phrase' → ${h.command}", h.command in setOf(VoiceCommand.PICK, VoiceCommand.ADD_STOP, VoiceCommand.DRIVE_THERE))
+        }
+      }
     }
   }
 

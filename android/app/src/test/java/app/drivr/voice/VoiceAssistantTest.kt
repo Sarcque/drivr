@@ -9,8 +9,15 @@ class VoiceAssistantTest {
   private var t = 1_000L
   private val ran = mutableListOf<VoiceCommand>()
   private var asks = false
+  private val picks = mutableListOf<Int?>()
+  private var speaking = false
   private val assistant =
-      VoiceAssistant(CommandGrammar.ENGLISH, { ran += it; VoiceReply("done $it", asks = asks) }, now = { t }).apply { setListening(true) }
+      VoiceAssistant(
+          CommandGrammar.ENGLISH,
+          { c, pick -> ran += c; picks += pick; VoiceReply("done $c", asks = asks) },
+          now = { t },
+          isSpeaking = { speaking },
+      ).apply { setListening(true) }
 
   @Test
   fun off_hears_nothing() {
@@ -91,7 +98,8 @@ class VoiceAssistantTest {
     assertTrue(assistant.ui is VoiceUi.Awake)
     assistant.onResult("never mind")
     assertEquals(VoiceUi.Waiting, assistant.ui)
-    assertTrue(ran.isEmpty())
+    // The view model hears it too, to close a list that voice opened.
+    assertEquals(listOf(VoiceCommand.CANCEL), ran)
   }
 
   @Test
@@ -106,5 +114,61 @@ class VoiceAssistantTest {
     t += VoiceAssistant.ANSWER_MS
     assistant.expire()
     assertEquals(VoiceUi.Waiting, assistant.ui)
+  }
+
+  /** "Hey Drivr, fuel" → Drivr reads the list → "the second one" → "yes", all without touching. */
+  @Test
+  fun pick_from_a_list_without_wake_phrase() {
+    asks = true
+    assistant.onResult("hey driver fuel")
+    t += 2_000
+    assistant.onResult("the second one")
+    t += 2_000
+    assistant.onResult("yes")
+    assertEquals(listOf(VoiceCommand.FIND_FUEL, VoiceCommand.PICK, VoiceCommand.YES), ran)
+    assertEquals(listOf(null, 2, null), picks)
+  }
+
+  @Test
+  fun add_with_a_number_in_one_go() {
+    asks = true
+    assistant.onResult("hey driver fuel")
+    t += 1_000
+    assistant.onResult("add the third one")
+    assertEquals(VoiceCommand.ADD_STOP, ran.last())
+    assertEquals(3, picks.last())
+  }
+
+  /** Reading three results takes longer than the answer window: it only starts once Drivr is quiet. */
+  @Test
+  fun answer_window_waits_for_the_readout() {
+    asks = true
+    assistant.onResult("hey driver fuel")
+    speaking = true
+    repeat(30) {
+      t += 500
+      assistant.expire()
+    } // 15 s of talking
+    speaking = false
+    t += 4_000
+    assistant.expire()
+    assistant.onResult("first")
+    assertEquals(VoiceCommand.PICK, ran.last())
+    assertEquals(1, picks.last())
+  }
+
+  @Test
+  fun numbers_without_a_question_do_nothing() {
+    assistant.onResult("the second one")
+    assertTrue(ran.isEmpty())
+  }
+
+  @Test
+  fun dictation_card() {
+    assistant.startDictation()
+    assistant.onDictationPartial("albert heijn")
+    assertEquals(VoiceUi.Dictating("albert heijn"), assistant.ui)
+    assistant.endDictation(VoiceReply("Looking for albert heijn"))
+    assertTrue(assistant.ui is VoiceUi.Answer)
   }
 }

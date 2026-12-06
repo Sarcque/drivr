@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -256,6 +259,10 @@ fun PlacesSheet(
     priceCountry: String? = null,
     maxListHeight: Dp = 360.dp,
     onRetry: () -> Unit = {},
+    /** While driving: one tap adds the place as a stop (no detail card in between). */
+    onAdd: ((PlaceResult) -> Unit)? = null,
+    /** While driving: take a stop off the trip. */
+    onRemoveStop: ((Place) -> Unit)? = null,
 ) {
   Column(
       modifier
@@ -272,6 +279,13 @@ fun PlacesSheet(
       }
       CloseButton(onClose)
     }
+    val driving = state.alongRoute && onAdd != null
+    if (driving && state.category == null && state.query.isBlank()) {
+      // While driving: big tiles instead of small chips, and the trip's stops with a big Remove.
+      StopCategoryGrid(onSelectCategory, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+      if (state.stops.isNotEmpty() && onRemoveStop != null) StopsList(state.stops, onRemoveStop)
+      return@Column
+    }
     if (state.query.isBlank()) {
       CategoryChips(state.category, onSelectCategory, Modifier.padding(start = 16.dp, top = 10.dp, bottom = 8.dp), compact = true)
     }
@@ -284,7 +298,13 @@ fun PlacesSheet(
       state.results.isEmpty() -> {}
       else ->
           LazyColumn(Modifier.heightIn(max = maxListHeight)) {
-            items(state.results, key = { it.place.id }) { r -> PlaceRow(r, onClick = { onSelect(r) }) }
+            itemsIndexed(state.results, key = { _, r -> r.place.id }) { i, r ->
+              PlaceRow(
+                  r, onClick = { onSelect(r) },
+                  number = if (state.numbered) i + 1 else null,
+                  onAdd = if (driving) ({ onAdd(r) }) else null,
+              )
+            }
             if (state.category == PlaceCategory.FUEL && priceCountry == null && !state.refining) {
               item { PriceCoverageNote(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
             }
@@ -360,14 +380,30 @@ private fun ErrorMessage(text: String, onRetry: () -> Unit) {
   }
 }
 
-/** One place: name, one line of the facts that matter, and how far. */
+/**
+ * One place: name, one line of the facts that matter, and how far. While driving it carries its
+ * number (what to say to pick it by voice) and a big Add button that makes it a stop in one tap.
+ */
 @Composable
-fun PlaceRow(r: PlaceResult, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaceRow(
+    r: PlaceResult,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    number: Int? = null,
+    onAdd: (() -> Unit)? = null,
+) {
   val p = r.place
   Row(
-      modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp),
+      modifier.fillMaxWidth().heightIn(min = if (onAdd != null) 76.dp else 0.dp).clickable(onClick = onClick)
+          .padding(start = 20.dp, end = if (onAdd != null) 12.dp else 20.dp, top = 11.dp, bottom = 11.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
+    if (number != null) {
+      Box(Modifier.size(30.dp).clip(CircleShape).background(Drivr.cardBand), contentAlignment = Alignment.Center) {
+        Text("$number", color = Drivr.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+      }
+      Spacer(Modifier.width(10.dp))
+    }
     PlaceIcon(p.category, size = 34.dp)
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
@@ -388,6 +424,82 @@ fun PlaceRow(r: PlaceResult, onClick: () -> Unit, modifier: Modifier = Modifier)
         r.detourS?.let { Text(detourText(it, estimate = true), color = Drivr.textMuted, fontSize = 12.sp) }
       } else {
         Text(formatDistance(r.distanceM), color = Drivr.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      }
+    }
+    if (onAdd != null) {
+      Spacer(Modifier.width(12.dp))
+      AddButton(p.name, onAdd)
+    }
+  }
+}
+
+/**
+ * A big "+" (64 × 56 dp, easy to hit on a bumpy road). Icon only, so the place's name keeps the
+ * room; TalkBack reads "Add Esso as a stop".
+ */
+@Composable
+private fun AddButton(name: String, onClick: () -> Unit) {
+  val desc = stringResource(R.string.places_add_named, name)
+  Box(
+      Modifier.size(width = 64.dp, height = 56.dp).clip(RoundedCornerShape(16.dp)).background(Drivr.accent)
+          .clickable(onClickLabel = desc, onClick = onClick)
+          .semantics { contentDescription = desc },
+      contentAlignment = Alignment.Center,
+  ) {
+    Canvas(Modifier.size(22.dp)) {
+      val w = 3.dp.toPx()
+      drawLine(Color.White, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), w, StrokeCap.Round)
+      drawLine(Color.White, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), w, StrokeCap.Round)
+    }
+  }
+}
+
+/** The stop kinds drivers want on the way, as big tiles (2 rows of 3). */
+val StopCategories =
+    listOf(PlaceCategory.FUEL, PlaceCategory.CHARGING, PlaceCategory.FOOD, PlaceCategory.COFFEE, PlaceCategory.PARKING, PlaceCategory.REST)
+
+@Composable
+fun StopCategoryGrid(onSelect: (PlaceCategory) -> Unit, modifier: Modifier = Modifier) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    StopCategories.chunked(3).forEach { row ->
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        row.forEach { c ->
+          Column(
+              Modifier.weight(1f).height(88.dp).clip(RoundedCornerShape(16.dp)).background(Drivr.cardBand)
+                  .clickable { onSelect(c) }.padding(8.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+          ) {
+            PlaceIcon(c, size = 40.dp)
+            Spacer(Modifier.height(6.dp))
+            Text(c.label, color = Drivr.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          }
+        }
+      }
+    }
+  }
+}
+
+/** The trip's stops still ahead, each with a big Remove. */
+@Composable
+private fun StopsList(stops: List<Place>, onRemove: (Place) -> Unit) {
+  Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+    Text(stringResource(R.string.places_your_stops), color = Drivr.textMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    stops.forEachIndexed { i, s ->
+      Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).clip(CircleShape).background(Drivr.accent), contentAlignment = Alignment.Center) {
+          Text(('A' + i).toString(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(10.dp))
+        PlaceIcon(s.category, size = 30.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(s.name, color = Drivr.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            stringResource(R.string.places_remove_stop),
+            color = Drivr.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(Drivr.cardBand)
+                .clickable { onRemove(s) }.padding(horizontal = 18.dp, vertical = 15.dp),
+        )
       }
     }
   }
@@ -564,8 +676,8 @@ fun SearchGlyph(color: Color, modifier: Modifier = Modifier.size(20.dp)) {
 /** Result pins on the map: category colour, white ring, the selected one larger and labelled. */
 @Composable
 @MaplibreComposable
-fun PlacesLayer(results: List<PlaceResult>, selectedId: String?) {
-  val json = remember(results, selectedId) { placesGeoJson(results, selectedId) }
+fun PlacesLayer(results: List<PlaceResult>, selectedId: String?, numbered: Boolean = false) {
+  val json = remember(results, selectedId, numbered) { placesGeoJson(results, selectedId, numbered) }
   val source = rememberGeoJsonSource(GeoJsonData.JsonString(json))
   CircleLayer(
       id = "drivr-places",
@@ -591,12 +703,14 @@ fun PlacesLayer(results: List<PlaceResult>, selectedId: String?) {
   )
 }
 
-private fun placesGeoJson(results: List<PlaceResult>, selectedId: String?): String {
+private fun placesGeoJson(results: List<PlaceResult>, selectedId: String?, numbered: Boolean = false): String {
   val features =
-      results.joinToString(",") { r ->
+      results.withIndex().joinToString(",") { (i, r) ->
         val p = r.place
         val color = "#%06X".format(0xFFFFFF and (p.category?.color() ?: Drivr.inactive).toArgb())
-        val name = p.name.replace("\\", "").replace("\"", "'")
+        // Numbered like the list, so "the second one" can be matched with a glance at the map.
+        val label = if (numbered) "${i + 1} · ${p.name}" else p.name
+        val name = label.replace("\\", "").replace("\"", "'")
         """{"type":"Feature","geometry":{"type":"Point","coordinates":[${p.lon},${p.lat}]},"properties":{"color":"$color","name":"$name","selected":${p.id == selectedId}}}"""
       }
   return """{"type":"FeatureCollection","features":[$features]}"""

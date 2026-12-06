@@ -5,13 +5,18 @@ data class VoiceReply(
     val text: String,
     /** False when it couldn't do it (no home set, not driving …): shown in the muted colour. */
     val ok: Boolean = true,
-    /** Drivr asked a yes/no question: a plain "yes"/"no" counts for a few seconds, no wake phrase. */
+    /**
+     * Drivr asked something: for a few seconds after it stops talking, an answer counts without the
+     * wake phrase ("yes", "the second one", "add it", "more", "never mind", "fuel").
+     */
     val asks: Boolean = false,
+    /** What you can answer, shown under the reply ("the first" · "the second" · "more"). */
+    val hint: String? = null,
 )
 
-/** Carries out a command; the view model does the real work. */
+/** Carries out a command; the view model does the real work. [pick] is the result number, if said. */
 fun interface VoiceActions {
-  fun run(command: VoiceCommand): VoiceReply
+  fun run(command: VoiceCommand, pick: Int?): VoiceReply
 }
 
 /** What the voice card on the map shows. */
@@ -24,6 +29,9 @@ sealed interface VoiceUi {
 
   /** Heard "Hey Drivr": listening for the command. [heard] is what came in so far. */
   data class Awake(val heard: String, val until: Long) : VoiceUi
+
+  /** Listening to a free answer (an address or place name) after "Navigate to …". */
+  data class Dictating(val heard: String) : VoiceUi
 
   /** The answer, shown for a few seconds. [heard] is the command as recognised. */
   data class Answer(val heard: String, val reply: VoiceReply, val until: Long) : VoiceUi
@@ -41,6 +49,8 @@ class VoiceAssistant(
     var grammar: CommandGrammar,
     private val actions: VoiceActions,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Drivr's own voice is talking: answer windows only start counting once it has finished. */
+    private val isSpeaking: () -> Boolean = { false },
 ) {
   var ui: VoiceUi = VoiceUi.Off
     private set
@@ -90,7 +100,9 @@ class VoiceAssistant(
         ui = VoiceUi.Help(heard.rest, t + HELP_MS)
         false
       }
-      t < followUpUntil && (heard.command == VoiceCommand.YES || heard.command == VoiceCommand.NO) -> run(heard)
+      t < followUpUntil && heard.command in ANSWERS -> run(heard)
+      // "The second one" said as "second" with a stray word around it still is a pick.
+      t < followUpUntil && heard.command == null && heard.pick != null -> run(heard.copy(command = VoiceCommand.PICK))
       else -> false
     }
   }
@@ -99,6 +111,23 @@ class VoiceAssistant(
   fun tapToTalk() {
     if (ui == VoiceUi.Off) return
     ui = if (ui is VoiceUi.Awake) VoiceUi.Waiting else VoiceUi.Awake("", now() + AWAKE_MS)
+  }
+
+  /** Listening for a free answer (the recogniser for commands is paused meanwhile). */
+  fun startDictation() {
+    followUpUntil = 0L
+    ui = VoiceUi.Dictating("")
+  }
+
+  fun onDictationPartial(text: String) {
+    if (ui is VoiceUi.Dictating) ui = VoiceUi.Dictating(text)
+  }
+
+  /** Dictation finished; [reply] says what came of it (searching, nothing heard). */
+  fun endDictation(reply: VoiceReply?) {
+    if (ui !is VoiceUi.Dictating) return
+    ui = VoiceUi.Waiting
+    if (reply != null) show(reply)
   }
 
   /** Close the card (tap on it). */
@@ -116,6 +145,14 @@ class VoiceAssistant(
 
   /** Drops the card once its time is up. */
   fun expire(t: Long = now()) {
+    // While Drivr reads out a list, the time to answer hasn't started yet.
+    if (isSpeaking()) {
+      if (followUpUntil > 0) followUpUntil = maxOf(followUpUntil, t + FOLLOW_UP_MS)
+      when (val u = ui) {
+        is VoiceUi.Answer -> ui = u.copy(until = maxOf(u.until, t + if (u.reply.asks) FOLLOW_UP_MS else ANSWER_MS))
+        else -> {}
+      }
+    }
     val until =
         when (val u = ui) {
           is VoiceUi.Awake -> u.until
@@ -131,10 +168,13 @@ class VoiceAssistant(
     val cmd = heard.command ?: return false
     followUpUntil = 0L
     when (cmd) {
-      VoiceCommand.CANCEL -> ui = VoiceUi.Waiting
+      VoiceCommand.CANCEL -> {
+        actions.run(cmd, null) // closes a list opened by voice
+        ui = VoiceUi.Waiting
+      }
       VoiceCommand.HELP -> ui = VoiceUi.Help("", t + HELP_MS)
       else -> {
-        val reply = actions.run(cmd)
+        val reply = actions.run(cmd, heard.pick)
         if (reply.asks) followUpUntil = t + FOLLOW_UP_MS
         ui = VoiceUi.Answer(heard.rest, reply, t + if (reply.asks) FOLLOW_UP_MS else ANSWER_MS)
       }
@@ -148,5 +188,13 @@ class VoiceAssistant(
     const val ANSWER_MS = 5_000L
     const val HELP_MS = 9_000L
     const val FOLLOW_UP_MS = 9_000L
+
+    /** What counts as an answer to Drivr's question without saying "Hey Drivr" again. */
+    val ANSWERS =
+        setOf(
+            VoiceCommand.YES, VoiceCommand.NO, VoiceCommand.CANCEL, VoiceCommand.PICK, VoiceCommand.ADD_STOP,
+            VoiceCommand.DRIVE_THERE, VoiceCommand.MORE, VoiceCommand.FIND_FUEL, VoiceCommand.FIND_CHARGING,
+            VoiceCommand.FIND_FOOD, VoiceCommand.FIND_COFFEE, VoiceCommand.FIND_PARKING, VoiceCommand.FIND_REST,
+        )
   }
 }
