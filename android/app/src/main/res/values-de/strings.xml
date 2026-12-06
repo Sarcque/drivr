@@ -363,4 +363,14 @@
     <string name="notification_arrived_at">Du bist in %1$s angekommen.</string>
     <string name="notification_arrived_text">Du hast dein Ziel erreicht.</string>
     <string name="notification_preparing">Route wird vorbereitet…</string>
+    <string name="lane_good">Du bist auf einer richtigen Spur</string>
+    <string name="settings_ar_lanes">Spurerkennung mit der Kamera</string>
+    <string name="settings_ar_lanes_sub">Erkennt die Fahrbahnmarkierungen, hält die blaue Bahn auf deiner Spur und sagt genau, um wie viele Spuren du wechseln musst. Läuft auf dem Telefon, nichts wird gesendet. Aus spart Akku</string>
+    <string name="settings_record_frames">Auch AR-Kamerabilder aufzeichnen</string>
+    <string name="settings_record_frames_sub">Speichert bei der Fahrt zwei kleine graue Kamerabilder pro Sekunde, solange AR offen ist, damit die Spurerkennung nachgespielt und verbessert werden kann. Etwa 60 MB pro 10 Minuten</string>
+    <string name="ar_lanes_paused">Spurerkennung pausiert: Telefon ist warm</string>
+    <plurals name="lane_changes_exact">
+        <item quantity="one">%1$d Spur</item>
+        <item quantity="other">%1$d Spuren</item>
+    </plurals>
 </resources>

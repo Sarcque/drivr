@@ -24,6 +24,12 @@ data class Settings(
     val arEnabled: Boolean = false,
     /** Open AR by itself ~300 m before each turn. Off by default. */
     val arAuto: Boolean = false,
+    /**
+     * AR: find the lane lines in the camera picture (on the phone): the blue lane on the car's
+     * lane, which lane of the road the car is in, exact lane-change advice. On by default; off =
+     * the overlay follows the pose alone and the lane advice plans for the worst case.
+     */
+    val arLaneDetection: Boolean = true,
     val voice: Boolean = true,
     /**
      * "Hey Drivr" voice commands. Off by default: needs the microphone and a speech model download
@@ -55,6 +61,8 @@ data class Settings(
     val showTestDrive: Boolean = false,
     /** Developer: write every trip's GPS and what the screen showed to a file (see TripRecorder). */
     val recordTrips: Boolean = false,
+    /** Developer: with [recordTrips], also keep small grey AR camera frames for replaying lane detection. */
+    val recordCameraFrames: Boolean = false,
 )
 
 /** Settings kept in SharedPreferences, exposed as a flow. */
@@ -69,6 +77,7 @@ class SettingsStore(context: Context) {
     prefs.edit()
         .putBoolean("arEnabled", next.arEnabled)
         .putBoolean("arAuto", next.arAuto)
+        .putBoolean("arLaneDetection", next.arLaneDetection)
         .putBoolean("voice", next.voice)
         .putBoolean("voiceCommands", next.voiceCommands)
         .putBoolean("speedCameras", next.speedCameras)
@@ -87,8 +96,10 @@ class SettingsStore(context: Context) {
         .putBoolean("avoidFerries", next.avoidFerries)
         .putBoolean("showTestDrive", next.showTestDrive)
         .putBoolean("recordTrips", next.recordTrips)
+        .putBoolean("recordCameraFrames", next.recordCameraFrames)
         .apply()
     app.drivr.location.TripRecorder.enabled = next.recordTrips
+    app.drivr.ar.FrameRecorder.enabled = next.recordTrips && next.recordCameraFrames
     DisplayUnits.imperial = next.units == Units.IMPERIAL
     RoutePreferences.set(next)
   }
@@ -98,6 +109,7 @@ class SettingsStore(context: Context) {
     return Settings(
             arEnabled = prefs.getBoolean("arEnabled", d.arEnabled),
             arAuto = prefs.getBoolean("arAuto", d.arAuto),
+            arLaneDetection = prefs.getBoolean("arLaneDetection", d.arLaneDetection),
             voice = prefs.getBoolean("voice", d.voice),
             voiceCommands = prefs.getBoolean("voiceCommands", d.voiceCommands),
             speedCameras = prefs.getBoolean("speedCameras", d.speedCameras),
@@ -114,6 +126,7 @@ class SettingsStore(context: Context) {
             avoidFerries = prefs.getBoolean("avoidFerries", d.avoidFerries),
             showTestDrive = prefs.getBoolean("showTestDrive", d.showTestDrive),
             recordTrips = prefs.getBoolean("recordTrips", d.recordTrips),
+            recordCameraFrames = prefs.getBoolean("recordCameraFrames", d.recordCameraFrames),
             units = runCatching { Units.valueOf(prefs.getString("units", d.units.name)!!) }.getOrDefault(d.units),
             mapTheme = runCatching { MapTheme.valueOf(prefs.getString("mapTheme", d.mapTheme.name)!!) }.getOrDefault(d.mapTheme),
         )
@@ -121,6 +134,7 @@ class SettingsStore(context: Context) {
           DisplayUnits.imperial = it.units == Units.IMPERIAL
           RoutePreferences.set(it)
           app.drivr.location.TripRecorder.enabled = it.recordTrips
+          app.drivr.ar.FrameRecorder.enabled = it.recordTrips && it.recordCameraFrames
         }
   }
 }
