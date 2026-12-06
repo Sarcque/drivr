@@ -397,7 +397,6 @@
     <string name="voice_where_to">Waarheen?</string>
     <string name="voice_say_place">Zeg een adres of een plaats</string>
     <string name="voice_r_where_to">Waar wil je heen?</string>
-    <string name="voice_r_not_heard">Dat verstond ik niet. Zeg “Hé Drivr, navigeer naar” om het opnieuw te proberen.</string>
     <string name="voice_r_list_route">%1$s: %2$d op je route</string>
     <string name="voice_r_list_nearby">%1$s: %2$d in de buurt</string>
     <string name="voice_r_item_route">%1$d, %2$s, over %3$s, %4$s omrijden.</string>
@@ -485,4 +484,18 @@
     <string name="offline_err_connection">geen verbinding met de kaartserver</string>
     <string name="offline_err_server">fout van de kaartserver %1$s</string>
     <string name="offline_err_not_found">een paar kaartbestanden ontbreken op de server</string>
+    <string name="voice_dict_preparing">Microfoon wordt klaargemaakt…</string>
+    <string name="voice_dict_retry_silence">Niets gehoord. Ik luister nog een keer…</string>
+    <string name="voice_dict_retry_mic">Microfoon was bezet. Ik probeer het opnieuw…</string>
+    <string name="voice_dict_retry_engine">Ik probeer een andere spraakherkenner…</string>
+    <string name="voice_dict_perm">Drivr heeft geen toestemming voor de microfoon. Geef die in de instellingen van de telefoon.</string>
+    <string name="voice_dict_busy">De microfoon wordt door een andere app gebruikt.</string>
+    <string name="voice_dict_language">Deze telefoon heeft geen spraakherkenning voor deze taal.</string>
+    <string name="voice_dict_network">Spraakherkenning heeft internet nodig en kon niet verbinden.</string>
+    <string name="voice_dict_silence">Ik heb niets gehoord.</string>
+    <string name="voice_dict_nomatch">Ik kon niet verstaan wat je zei.</string>
+    <string name="voice_dict_other">Spraakherkenning is mislukt.</string>
+    <string name="voice_dict_code">fout %1$d</string>
+    <string name="voice_dict_with_tech">%1$s (%2$s)</string>
+    <string name="voice_dict_try_again">Zeg “navigeer naar” om het opnieuw te proberen</string>
 </resources>

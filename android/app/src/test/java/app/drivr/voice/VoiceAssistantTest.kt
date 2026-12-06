@@ -166,9 +166,23 @@ class VoiceAssistantTest {
   @Test
   fun dictation_card() {
     assistant.startDictation()
+    assertEquals(VoiceUi.Dictating("", ready = false), assistant.ui)
+    assistant.dictationPreparing("Heard nothing")
+    assertEquals(VoiceUi.Dictating("", ready = false, note = "Heard nothing"), assistant.ui)
+    assistant.dictationReady()
     assistant.onDictationPartial("albert heijn")
-    assertEquals(VoiceUi.Dictating("albert heijn"), assistant.ui)
+    assertEquals(VoiceUi.Dictating("albert heijn", ready = true, note = "Heard nothing"), assistant.ui)
     assistant.endDictation(VoiceReply("Looking for albert heijn"))
     assertTrue(assistant.ui is VoiceUi.Answer)
+  }
+
+  /** After "I didn't catch that" a bare "navigate to" tries again without the wake phrase. */
+  @Test
+  fun navigate_to_again_after_a_failure() {
+    asks = true
+    assistant.onResult("hey driver navigate to")
+    t += 3_000
+    assistant.onResult("navigate to")
+    assertEquals(listOf(VoiceCommand.DESTINATION, VoiceCommand.DESTINATION), ran)
   }
 }

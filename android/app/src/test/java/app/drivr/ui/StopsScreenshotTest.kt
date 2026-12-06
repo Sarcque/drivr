@@ -153,7 +153,7 @@ class StopsScreenshotTest {
   fun navigate_to_dictation_nl() {
     language("values-nl", "nl")
     paparazzi.snapshot {
-      Screen(VoiceUi.Dictating("albert heijn baarn")) { m ->
+      Screen(VoiceUi.Dictating("albert heijn baarn", ready = true)) { m ->
         TripCards(speedLimitKmh = 100, speedKmh = 98, distanceRemainingM = 27_400.0, durationRemainingS = 1500.0,
             onEnd = null, now = java.time.LocalTime.of(11, 32), modifier = m.padding(12.dp))
       }
@@ -170,5 +170,40 @@ class StopsScreenshotTest {
         PlacesSheet(state, {}, {}, {}, m, onAdd = {}, onRemoveStop = {})
       }
     }
+  }
+
+  private fun trip(m: Modifier) =
+      @Composable {
+        TripCards(speedLimitKmh = 100, speedKmh = 98, distanceRemainingM = 27_400.0, durationRemainingS = 1500.0,
+            onEnd = null, now = java.time.LocalTime.of(11, 32), modifier = m.padding(12.dp))
+      }
+
+  /** Microphone getting ready (before the beep), then listening with the retry note. */
+  @Test
+  fun dictation_getting_ready_nl() {
+    language("values-nl", "nl")
+    paparazzi.snapshot { Screen(VoiceUi.Dictating("", ready = false)) { m -> trip(m)() } }
+  }
+
+  @Test
+  fun dictation_listening_again_nl() {
+    language("values-nl", "nl")
+    val note = app.drivr.voice.DictationText.note(app.drivr.voice.DictationFlow.Retry.SILENCE)
+    paparazzi.snapshot { Screen(VoiceUi.Dictating("", ready = false, note = note)) { m -> trip(m)() } }
+  }
+
+  @Test
+  fun dictation_speak_now_nl() {
+    language("values-nl", "nl")
+    paparazzi.snapshot { Screen(VoiceUi.Dictating("", ready = true)) { m -> trip(m)() } }
+  }
+
+  /** The real reason, with engine and code, when every engine failed. */
+  @Test
+  fun dictation_failed_language_nl() {
+    language("values-nl", "nl")
+    val failed = app.drivr.voice.DictationOutcome.Failed(app.drivr.voice.SpeechError.fromAndroid(13), "android-on-device")
+    val reply = VoiceReply(app.drivr.voice.DictationText.shown(failed), ok = false, asks = true, hint = L10n.s(R.string.voice_dict_try_again))
+    paparazzi.snapshot { Screen(VoiceUi.Answer("", reply, Long.MAX_VALUE)) { m -> trip(m)() } }
   }
 }

@@ -252,16 +252,18 @@ class VoiceEngine(context: Context, private val http: OkHttpClient) {
 
   /**
    * One free answer with the same model but no phrase list (for phones without a dictation
-   * engine of their own). Call [stop] first: the microphone serves one recogniser at a time.
-   * [onDone] gets the text, or null when nothing was understood within ~8 s.
+   * engine of their own). The wake-word microphone must be stopped first (the microphone serves
+   * one recogniser at a time). [onDone] gets the text, or null when nothing was understood within
+   * ~8 s; [onFail] says why it couldn't listen at all.
    */
-  fun dictate(onPartial: (String) -> Unit, onDone: (String?) -> Unit) {
+  fun dictate(onReady: () -> Unit, onPartial: (String) -> Unit, onDone: (String?) -> Unit, onFail: (SpeechError) -> Unit) {
     val m = model
     val main = android.os.Handler(android.os.Looper.getMainLooper())
     if (!isReady(m) || !nativeOk) {
-      onDone(null)
+      onFail(SpeechError(SpeechErrorKind.OTHER, detail = if (!nativeOk) "no speech engine" else "no speech model"))
       return
     }
+    stopDictation()
     scope.launch {
       try {
         val vm = loaded?.takeIf { it.first == m }?.second ?: org.vosk.Model(dirOf(m).path).also {
@@ -291,15 +293,28 @@ class VoiceEngine(context: Context, private val http: OkHttpClient) {
 
                   override fun onFinalResult(hypothesis: String?) = finish(textOf(hypothesis, "text"))
 
-                  override fun onError(exception: Exception?) = finish(null)
+                  override fun onError(exception: Exception?) {
+                    if (done) return
+                    done = true
+                    main.post {
+                      stopDictation()
+                      onFail(SpeechError(SpeechErrorKind.OTHER, detail = exception?.message ?: "error"))
+                    }
+                  }
 
                   override fun onTimeout() = finish(null)
                 },
                 8_000)
-        if (!ok) finish(null) else dictation = s
+        if (!ok) {
+          s.shutdown()
+          main.post { onFail(SpeechError(SpeechErrorKind.MIC_BUSY, detail = "microphone busy")) }
+        } else {
+          dictation = s
+          main.post(onReady)
+        }
       } catch (e: Throwable) {
         Log.w(TAG, "Could not dictate", e)
-        main.post { onDone(null) }
+        main.post { onFail(SpeechError(SpeechErrorKind.OTHER, detail = e.message ?: "error")) }
       }
     }
   }

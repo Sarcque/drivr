@@ -69,7 +69,7 @@ fun VoiceCard(ui: VoiceUi, onDismiss: () -> Unit, modifier: Modifier = Modifier)
           .padding(horizontal = 16.dp, vertical = 14.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      val active = ui is VoiceUi.Awake || ui is VoiceUi.Dictating
+      val active = ui is VoiceUi.Awake || (ui is VoiceUi.Dictating && ui.ready)
       MicBadge(active)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
@@ -83,8 +83,12 @@ fun VoiceCard(ui: VoiceUi, onDismiss: () -> Unit, modifier: Modifier = Modifier)
           is VoiceUi.Dictating -> {
             Text(stringResource(R.string.voice_where_to), color = Drivr.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                if (ui.heard.isBlank()) stringResource(R.string.voice_say_place) else "“${ui.heard}”",
-                color = Drivr.textMuted, fontSize = 15.sp)
+                when {
+                  ui.heard.isNotBlank() -> "“${ui.heard}”"
+                  ui.ready -> stringResource(R.string.voice_say_place)
+                  else -> ui.note ?: stringResource(R.string.voice_dict_preparing)
+                },
+                color = if (ui.ready || ui.heard.isNotBlank()) Drivr.textMuted else Drivr.hint, fontSize = 15.sp)
           }
           is VoiceUi.Answer -> {
             if (ui.heard.isNotBlank()) Text("“${ui.heard}”", color = Drivr.textMuted, fontSize = 14.sp)

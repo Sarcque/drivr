@@ -397,7 +397,6 @@
     <string name="voice_where_to">¿Adónde?</string>
     <string name="voice_say_place">Di una dirección o un lugar</string>
     <string name="voice_r_where_to">¿Adónde quieres ir?</string>
-    <string name="voice_r_not_heard">No te he entendido. Di «Oye Drivr, navegar a» para volver a intentarlo.</string>
     <string name="voice_r_list_route">%1$s: %2$d en tu ruta</string>
     <string name="voice_r_list_nearby">%1$s: %2$d cerca</string>
     <string name="voice_r_item_route">%1$d, %2$s, a %3$s, %4$s de desvío.</string>
@@ -485,4 +484,18 @@
     <string name="offline_err_connection">sin conexión con el servidor de mapas</string>
     <string name="offline_err_server">error del servidor de mapas %1$s</string>
     <string name="offline_err_not_found">faltan algunos archivos del mapa en el servidor</string>
+    <string name="voice_dict_preparing">Preparando el micrófono…</string>
+    <string name="voice_dict_retry_silence">No he oído nada. Escucho una vez más…</string>
+    <string name="voice_dict_retry_mic">El micrófono estaba ocupado. Reintentando…</string>
+    <string name="voice_dict_retry_engine">Probando otro motor de voz…</string>
+    <string name="voice_dict_perm">Drivr no tiene permiso para el micrófono. Permítelo en los ajustes del teléfono.</string>
+    <string name="voice_dict_busy">Otra aplicación está usando el micrófono.</string>
+    <string name="voice_dict_language">Este teléfono no tiene reconocimiento de voz para este idioma.</string>
+    <string name="voice_dict_network">El reconocimiento de voz necesita internet y no pudo conectarse.</string>
+    <string name="voice_dict_silence">No he oído nada.</string>
+    <string name="voice_dict_nomatch">No he entendido lo que has dicho.</string>
+    <string name="voice_dict_other">Falló el reconocimiento de voz.</string>
+    <string name="voice_dict_code">error %1$d</string>
+    <string name="voice_dict_with_tech">%1$s (%2$s)</string>
+    <string name="voice_dict_try_again">Di «navegar a» para volver a intentarlo</string>
 </resources>

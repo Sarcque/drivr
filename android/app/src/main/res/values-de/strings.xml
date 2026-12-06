@@ -397,7 +397,6 @@
     <string name="voice_where_to">Wohin?</string>
     <string name="voice_say_place">Sag eine Adresse oder einen Ort</string>
     <string name="voice_r_where_to">Wohin möchtest du?</string>
-    <string name="voice_r_not_heard">Das habe ich nicht verstanden. Sag „Hey Drivr, navigiere zu“, um es noch einmal zu versuchen.</string>
     <string name="voice_r_list_route">%1$s: %2$d auf deiner Route</string>
     <string name="voice_r_list_nearby">%1$s: %2$d in der Nähe</string>
     <string name="voice_r_item_route">%1$d, %2$s, in %3$s, %4$s Umweg.</string>
@@ -485,4 +484,18 @@
     <string name="offline_err_connection">keine Verbindung zum Kartenserver</string>
     <string name="offline_err_server">Fehler des Kartenservers %1$s</string>
     <string name="offline_err_not_found">einige Kartendateien fehlen auf dem Server</string>
+    <string name="voice_dict_preparing">Mikrofon wird vorbereitet…</string>
+    <string name="voice_dict_retry_silence">Nichts gehört. Ich höre noch einmal zu…</string>
+    <string name="voice_dict_retry_mic">Mikrofon war belegt. Ich versuche es erneut…</string>
+    <string name="voice_dict_retry_engine">Ich versuche eine andere Spracherkennung…</string>
+    <string name="voice_dict_perm">Drivr hat keine Mikrofonberechtigung. Erlaube sie in den Einstellungen des Telefons.</string>
+    <string name="voice_dict_busy">Das Mikrofon wird von einer anderen App benutzt.</string>
+    <string name="voice_dict_language">Dieses Telefon hat keine Spracherkennung für diese Sprache.</string>
+    <string name="voice_dict_network">Die Spracherkennung braucht Internet und konnte sich nicht verbinden.</string>
+    <string name="voice_dict_silence">Ich habe nichts gehört.</string>
+    <string name="voice_dict_nomatch">Ich konnte nicht verstehen, was du gesagt hast.</string>
+    <string name="voice_dict_other">Die Spracherkennung ist fehlgeschlagen.</string>
+    <string name="voice_dict_code">Fehler %1$d</string>
+    <string name="voice_dict_with_tech">%1$s (%2$s)</string>
+    <string name="voice_dict_try_again">Sag „navigiere zu“, um es erneut zu versuchen</string>
 </resources>

@@ -31,7 +31,13 @@ sealed interface VoiceUi {
   data class Awake(val heard: String, val until: Long) : VoiceUi
 
   /** Listening to a free answer (an address or place name) after "Navigate to …". */
-  data class Dictating(val heard: String) : VoiceUi
+  data class Dictating(
+      val heard: String,
+      /** The engine is really listening (beep played): "Speak now". Before that: getting the microphone ready. */
+      val ready: Boolean = false,
+      /** What changed between attempts ("Heard nothing, listening once more"). */
+      val note: String? = null,
+  ) : VoiceUi
 
   /** The answer, shown for a few seconds. [heard] is the command as recognised. */
   data class Answer(val heard: String, val reply: VoiceReply, val until: Long) : VoiceUi
@@ -119,8 +125,17 @@ class VoiceAssistant(
     ui = VoiceUi.Dictating("")
   }
 
+  /** Getting (or retrying) the microphone: not listening yet. */
+  fun dictationPreparing(note: String?) {
+    if (ui is VoiceUi.Dictating) ui = VoiceUi.Dictating("", ready = false, note = note)
+  }
+
+  fun dictationReady() {
+    (ui as? VoiceUi.Dictating)?.let { ui = it.copy(ready = true) }
+  }
+
   fun onDictationPartial(text: String) {
-    if (ui is VoiceUi.Dictating) ui = VoiceUi.Dictating(text)
+    (ui as? VoiceUi.Dictating)?.let { ui = it.copy(heard = text, ready = true) }
   }
 
   /** Dictation finished; [reply] says what came of it (searching, nothing heard). */
@@ -195,6 +210,8 @@ class VoiceAssistant(
             VoiceCommand.YES, VoiceCommand.NO, VoiceCommand.CANCEL, VoiceCommand.PICK, VoiceCommand.ADD_STOP,
             VoiceCommand.DRIVE_THERE, VoiceCommand.MORE, VoiceCommand.FIND_FUEL, VoiceCommand.FIND_CHARGING,
             VoiceCommand.FIND_FOOD, VoiceCommand.FIND_COFFEE, VoiceCommand.FIND_PARKING, VoiceCommand.FIND_REST,
+            // After "I didn't catch that": just say "navigate to" again.
+            VoiceCommand.DESTINATION,
         )
   }
 }
