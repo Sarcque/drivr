@@ -43,6 +43,10 @@ class PlacesRepository(
     private val lastGood: TtlCache<String, List<Place>> = TtlCache(ttlMs = 2 * 3600_000L, maxEntries = 60),
     /** Fresh answers reused without asking again. */
     private val fresh: TtlCache<String, List<Place>> = TtlCache(ttlMs = 5 * 60_000L, maxEntries = 60),
+    /** Search in downloaded map areas (Settings › Offline maps), used without a connection. */
+    private val offline: app.drivr.offline.OfflineSearch? = null,
+    /** Whether the phone is online now; offline goes straight to the downloaded areas. */
+    private val online: () -> Boolean = { true },
 ) {
   /** The country whose official price feed covers [at], or null where none exists (e.g. NL). */
   fun priceCountry(at: LatLng): String? = prices.sourceFor(at)?.country
@@ -149,14 +153,35 @@ class PlacesRepository(
 
   /** What is at a point on the map (street and number, or a named place); null if unknown. */
   suspend fun whatIsAt(at: LatLng): Place? =
-      withContext(Dispatchers.IO) { withTimeoutOrNull(5_000) { runCatching { photon.reverse(at) }.getOrNull() } }
+      withContext(Dispatchers.IO) {
+        val net = if (online()) withTimeoutOrNull(5_000) { runCatching { photon.reverse(at) }.getOrNull() } else null
+        net ?: offline?.let { o -> runCatching { o.reverse(at) }.getOrNull() }
+      }
 
-  /** Typed search ("Albert Heijn", "IKEA"), biased to the car's position. */
+  /**
+   * Typed search ("Albert Heijn", "IKEA"), biased to the car's position. Online: Photon. Offline,
+   * or when Photon fails or finds nothing: the downloaded map areas, if any.
+   */
   suspend fun search(text: String, here: LatLng, route: List<LatLng>?): List<PlaceResult> =
       withContext(Dispatchers.IO) {
+        val local = offline?.takeIf { it.available }
+        fun offlineResults() = local?.let { o -> runCatching { o.search(text, here) }.getOrNull() }.orEmpty()
         val places =
-            withTimeoutOrNull(8_000) { photon.searchAsync(text, here) }
-                ?: throw PlacesException(L10n.s(R.string.places_err_search_slow, 8))
+            if (!online()) {
+              if (local == null) throw PlacesException(L10n.s(R.string.places_err_offline_no_maps))
+              offlineResults()
+            } else {
+              val net =
+                  try {
+                    withTimeoutOrNull(8_000) { photon.searchAsync(text, here) }
+                        ?: throw PlacesException(L10n.s(R.string.places_err_search_slow, 8))
+                  } catch (e: CancellationException) {
+                    throw e
+                  } catch (e: Exception) {
+                    offlineResults().ifEmpty { throw e }
+                  }
+              net.ifEmpty { offlineResults() }
+            }
         // Typed searches can be anywhere, so keep everything; just add route info where it fits.
         rank(places, here, route, corridorM = null)
       }

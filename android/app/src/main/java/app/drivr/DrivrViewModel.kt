@@ -809,7 +809,9 @@ class DrivrViewModel(
           if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
           try {
             val results = block(here, route)
-            _places.value = _places.value.copy(loading = false, results = results)
+            // Found in the downloaded map areas (no connection): say so.
+            val offline = results.isNotEmpty() && results.all { it.place.id.startsWith("offline/") }
+            _places.value = _places.value.copy(loading = false, results = results, note = if (offline) L10n.s(R.string.places_offline_results) else null)
           } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
           } catch (e: Exception) {

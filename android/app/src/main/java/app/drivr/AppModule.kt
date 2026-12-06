@@ -15,6 +15,7 @@ import app.drivr.places.FuelPriceRepository
 import app.drivr.places.OverpassClient
 import app.drivr.places.PhotonClient
 import app.drivr.places.PlacesRepository
+import app.drivr.offline.isOnline
 import app.drivr.traffic.TrafficRepository
 import java.time.Duration
 import okhttp3.OkHttpClient
@@ -214,8 +215,20 @@ object AppModule {
         OverpassClient(http),
         PhotonClient(http),
         FuelPriceRepository(listOf(FranceFuelPrices(http))),
+        offline = offlineSearch,
+        online = { appContext.isOnline() },
     )
   }
+
+  /** Search indexes of the downloaded map areas (files only: no MapLibre needed to read them). */
+  val searchIndexFiles: app.drivr.offline.SearchIndexFiles by lazy {
+    app.drivr.offline.SearchIndexFiles(java.io.File(appContext.filesDir, "offline"))
+  }
+
+  val offlineSearch: app.drivr.offline.OfflineSearch by lazy { app.drivr.offline.OfflineSearch { searchIndexFiles.indexes() } }
+
+  /** Downloaded map areas (Settings › Offline maps). Touch it on the main thread first: MapLibre. */
+  val offlineMaps: app.drivr.offline.OfflineMaps by lazy { app.drivr.offline.OfflineMaps(appContext, searchIndexFiles) }
 
   /** Home, work and recent destinations (on the phone only). */
   val savedPlaces: app.drivr.places.SavedPlacesStore by lazy { app.drivr.places.SavedPlacesStore(appContext) }
