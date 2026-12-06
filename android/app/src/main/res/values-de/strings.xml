@@ -477,4 +477,12 @@
     <string name="settings_share_name_sub">Steht auf der Seite, auf der man dir folgt</string>
     <string name="settings_share_relay">Relais-Server (ntfy)</string>
     <string name="settings_share_relay_sub">Ende-zu-Ende verschlüsselt: der Server sieht keine Positionen. Leer = ntfy.sh (kostenlos, öffentlich)</string>
+    <string name="offline_status_starting">Download startet…</string>
+    <string name="offline_status_retrying_reason">Neuer Versuch: %1$s</string>
+    <string name="offline_status_failed_reason">Bei %1$d%% gestoppt: %2$s</string>
+    <string name="offline_status_update_failed">Bereit · Aktualisierung gestoppt: %1$s</string>
+    <string name="offline_err_no_answer">der Kartenserver antwortet nicht</string>
+    <string name="offline_err_connection">keine Verbindung zum Kartenserver</string>
+    <string name="offline_err_server">Fehler des Kartenservers %1$s</string>
+    <string name="offline_err_not_found">einige Kartendateien fehlen auf dem Server</string>
 </resources>

@@ -477,4 +477,12 @@
     <string name="settings_share_name_sub">Staat op de pagina waarop men je volgt</string>
     <string name="settings_share_relay">Doorgeefserver (ntfy)</string>
     <string name="settings_share_relay_sub">End-to-end versleuteld: de server ziet geen posities. Leeg = ntfy.sh (gratis, openbaar)</string>
+    <string name="offline_status_starting">Download starten…</string>
+    <string name="offline_status_retrying_reason">Opnieuw proberen: %1$s</string>
+    <string name="offline_status_failed_reason">Gestopt bij %1$d%%: %2$s</string>
+    <string name="offline_status_update_failed">Klaar · bijwerken gestopt: %1$s</string>
+    <string name="offline_err_no_answer">de kaartserver antwoordt niet</string>
+    <string name="offline_err_connection">geen verbinding met de kaartserver</string>
+    <string name="offline_err_server">fout van de kaartserver %1$s</string>
+    <string name="offline_err_not_found">een paar kaartbestanden ontbreken op de server</string>
 </resources>

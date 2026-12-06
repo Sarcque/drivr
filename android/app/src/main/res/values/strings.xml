@@ -478,4 +478,12 @@
     <string name="settings_share_name_sub">Shown on the page people follow you on</string>
     <string name="settings_share_relay">Relay server (ntfy)</string>
     <string name="settings_share_relay_sub">End-to-end encrypted: the relay sees no positions. Empty = ntfy.sh (free, public)</string>
+    <string name="offline_status_starting">Starting download…</string>
+    <string name="offline_status_retrying_reason">Retrying: %1$s</string>
+    <string name="offline_status_failed_reason">Stopped at %1$d%%: %2$s</string>
+    <string name="offline_status_update_failed">Ready · update stopped: %1$s</string>
+    <string name="offline_err_no_answer">the map server is not answering</string>
+    <string name="offline_err_connection">no connection to the map server</string>
+    <string name="offline_err_server">map server error %1$s</string>
+    <string name="offline_err_not_found">some map files are missing on the server</string>
 </resources>

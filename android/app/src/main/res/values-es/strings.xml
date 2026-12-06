@@ -477,4 +477,12 @@
     <string name="settings_share_name_sub">Se muestra en la página de seguimiento</string>
     <string name="settings_share_relay">Servidor de relé (ntfy)</string>
     <string name="settings_share_relay_sub">Cifrado de extremo a extremo: el servidor no ve posiciones. Vacío = ntfy.sh (gratis, público)</string>
+    <string name="offline_status_starting">Iniciando la descarga…</string>
+    <string name="offline_status_retrying_reason">Reintentando: %1$s</string>
+    <string name="offline_status_failed_reason">Detenida al %1$d %%: %2$s</string>
+    <string name="offline_status_update_failed">Lista · actualización detenida: %1$s</string>
+    <string name="offline_err_no_answer">el servidor de mapas no responde</string>
+    <string name="offline_err_connection">sin conexión con el servidor de mapas</string>
+    <string name="offline_err_server">error del servidor de mapas %1$s</string>
+    <string name="offline_err_not_found">faltan algunos archivos del mapa en el servidor</string>
 </resources>

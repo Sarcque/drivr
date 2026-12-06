@@ -747,6 +747,7 @@ fun NavigationScene(viewModel: DrivrViewModel) {
                   onPause = om::pause,
                   onResume = om::resume,
                   onUpdate = om::update,
+                  onRetry = om::retry,
                   onDelete = om::delete,
                   onWifiOnly = om::setWifiOnly,
               ),
