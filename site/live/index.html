@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E1114">
+<title>Drivr · Live</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  :root { color-scheme: dark; --card:#161A1F; --band:#20252C; --text:#F2F0EA; --muted:#9AA3AD; --accent:#2F8CFF; --green:#3FB97A; --amber:#E5A33B; }
+  html, body { margin:0; height:100%; background:#0E1114; color:var(--text); font:16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #map { position:absolute; inset:0; }
+  .card { position:absolute; left:12px; right:12px; bottom:calc(40px + env(safe-area-inset-bottom)); max-width:460px; margin:0 auto;
+          background:var(--card); border-radius:22px; padding:16px 18px; box-shadow:0 8px 30px #0008; }
+  .row { display:flex; align-items:center; gap:10px; }
+  .dot { width:11px; height:11px; border-radius:50%; background:var(--muted); flex:none; }
+  .dot.live { background:var(--green); box-shadow:0 0 0 0 #3FB97A88; animation:pulse 2s infinite; }
+  @keyframes pulse { to { box-shadow:0 0 0 10px #3FB97A00; } }
+  h1 { font-size:19px; margin:0; font-weight:700; }
+  .muted { color:var(--muted); font-size:14px; }
+  .big { font-size:28px; font-weight:700; }
+  .grid { display:flex; gap:18px; margin-top:10px; }
+  .grid div { flex:1; }
+  .note { margin-top:10px; font-size:12px; color:#6B737C; }
+  .err { color:var(--amber); }
+  .car { width:22px; height:22px; border-radius:50%; background:var(--accent); border:3px solid #fff; box-shadow:0 2px 8px #0009; }
+  .dest { width:14px; height:14px; border-radius:50%; background:#fff; border:4px solid var(--text); box-shadow:0 2px 6px #0008; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="card">
+  <div class="row"><span class="dot" id="dot"></span><h1 id="title">Drivr</h1></div>
+  <div class="muted" id="status">…</div>
+  <div class="grid" id="grid" hidden>
+    <div><div class="muted" id="l_eta">Arrives</div><div class="big" id="eta">–</div></div>
+    <div><div class="muted" id="l_rem">Still to go</div><div class="big" id="rem">–</div></div>
+  </div>
+  <div class="note" id="note">End-to-end encrypted: the key is only in this link. Decrypted in your browser.</div>
+</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+(() => {
+  const nl = (navigator.language || '').toLowerCase().startsWith('nl');
+  const T = nl ? {
+    live: 'Live', following: n => n ? `${n} rijdt` : 'Live locatie', arrives: 'Aankomst', toGo: 'Nog te gaan',
+    to: d => `Onderweg naar ${d}`, updated: s => `bijgewerkt ${s} geleden`, waiting: 'Wachten op de eerste positie…',
+    arrived: d => d ? `Aangekomen bij ${d}` : 'Aangekomen', stopped: 'Delen is gestopt', bad: 'Deze link is niet compleet of beschadigd.',
+    offline: 'Geen verbinding met de doorgeefdienst, probeert opnieuw…', stale: 'Al een tijdje geen update (tunnel, geen bereik of telefoon uit?)',
+    note: 'End-to-end versleuteld: de sleutel staat alleen in deze link en wordt in je browser gebruikt.', s: 's', min: 'min', h: 'u',
+  } : {
+    live: 'Live', following: n => n ? `${n} is driving` : 'Live location', arrives: 'Arrives', toGo: 'Still to go',
+    to: d => `On the way to ${d}`, updated: s => `updated ${s} ago`, waiting: 'Waiting for the first position…',
+    arrived: d => d ? `Arrived at ${d}` : 'Arrived', stopped: 'Sharing has stopped', bad: 'This link is incomplete or damaged.',
+    offline: 'Can’t reach the relay, retrying…', stale: 'No update for a while (tunnel, no signal or phone off?)',
+    note: 'End-to-end encrypted: the key is only in this link and used in your browser.', s: 's', min: 'min', h: 'h',
+  };
+  document.documentElement.lang = nl ? 'nl' : 'en';
+  const $ = id => document.getElementById(id);
+  $('l_eta').textContent = T.arrives; $('l_rem').textContent = T.toGo; $('note').textContent = T.note;
+
+  const params = new URLSearchParams(location.hash.slice(1));
+  const topic = params.get('t'), keyB64 = params.get('k');
+  const relay = (params.get('r') || 'https://ntfy.sh').replace(/\/$/, '');
+  if (!topic || !keyB64 || !/^[a-z0-9-]{10,64}$/.test(topic) || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(relay)) { $('status').textContent = T.bad; $('status').className = 'err'; return; }
+
+  const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  let key;
+  const keyReady = crypto.subtle.importKey('raw', b64(keyB64), 'AES-GCM', false, ['decrypt']).then(k => key = k);
+  async function decrypt(msg) {
+    const bytes = b64(msg.trim());
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  const map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [5.3, 52.1], zoom: 7, attributionControl: { compact: true } });
+  const carEl = document.createElement('div'); carEl.className = 'car';
+  const car = new maplibregl.Marker({ element: carEl });
+  const destEl = document.createElement('div'); destEl.className = 'dest';
+  const dest = new maplibregl.Marker({ element: destEl });
+  const trail = [];
+  let last = null, first = true;
+
+  map.on('load', () => {
+    map.addSource('trail', { type: 'geojson', data: line() });
+    map.addLayer({ id: 'trail', type: 'line', source: 'trail', paint: { 'line-color': '#2F8CFF', 'line-width': 5, 'line-opacity': .7 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
+  });
+  function line() { return { type: 'Feature', geometry: { type: 'LineString', coordinates: trail } }; }
+
+  function fmtDur(sec) { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} ${T.min}` : `${Math.floor(m / 60)} ${T.h} ${m % 60} ${T.min}`; }
+  function fmtAgo(sec) { return sec < 90 ? `${Math.max(1, Math.round(sec))} ${T.s}` : fmtDur(sec); }
+  function fmtKm(m) { return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString(nl ? 'nl-NL' : undefined, { maximumFractionDigits: m < 10000 ? 1 : 0 })} km`; }
+
+  function show(p) {
+    if (last && p.t < last.t) return;
+    last = p;
+    trail.push([p.lon, p.lat]);
+    if (map.getSource('trail')) map.getSource('trail').setData(line());
+    car.setLngLat([p.lon, p.lat]).addTo(map);
+    if (p.dlat != null) dest.setLngLat([p.dlon, p.dlat]).addTo(map);
+    if (first) {
+      first = false;
+      if (p.dlat != null) map.fitBounds([[Math.min(p.lon, p.dlon), Math.min(p.lat, p.dlat)], [Math.max(p.lon, p.dlon), Math.max(p.lat, p.dlat)]], { padding: { top: 60, left: 40, right: 40, bottom: 220 }, maxZoom: 15, duration: 0 });
+      else map.jumpTo({ center: [p.lon, p.lat], zoom: 14 });
+    } else if (!map.getBounds().contains([p.lon, p.lat])) map.easeTo({ center: [p.lon, p.lat] });
+    render();
+  }
+
+  function render() {
+    const p = last;
+    if (!p) { $('status').textContent = T.waiting; return; }
+    $('title').textContent = T.following(p.name);
+    const ago = Date.now() / 1000 - p.t;
+    const ended = p.st === 'stopped' || p.st === 'arrived';
+    $('dot').className = 'dot' + (!ended && ago < 180 ? ' live' : '');
+    let s;
+    if (p.st === 'arrived') s = T.arrived(p.dest);
+    else if (p.st === 'stopped') s = T.stopped;
+    else s = [p.dest ? T.to(p.dest) : null, T.updated(fmtAgo(ago))].filter(Boolean).join(' · ');
+    if (!ended && ago > 300) s += ' · ' + T.stale;
+    $('status').textContent = s;
+    $('status').className = 'muted';
+    const hasTrip = !ended && p.eta;
+    $('grid').hidden = !hasTrip;
+    if (hasTrip) {
+      $('eta').textContent = new Date(p.eta * 1000).toLocaleTimeString(nl ? 'nl-NL' : undefined, { hour: '2-digit', minute: '2-digit' });
+      $('rem').textContent = p.rem != null ? fmtKm(p.rem) : fmtDur(p.eta - Date.now() / 1000);
+    }
+  }
+  setInterval(render, 5000);
+
+  async function handle(msg) { try { show(await decrypt(msg)); } catch (e) { /* not ours or damaged: skip */ } }
+
+  async function start() {
+    await keyReady;
+    // What was sent before this page opened (the relay keeps it ~12 h), oldest first.
+    try {
+      const r = await fetch(`${relay}/${topic}/json?poll=1&since=12h`, { referrerPolicy: 'no-referrer' });
+      const text = await r.text();
+      for (const l of text.split('\n')) { if (!l.trim()) continue; const e = JSON.parse(l); if (e.event === 'message' && e.message) await handle(e.message); }
+    } catch (e) { $('status').textContent = T.offline; $('status').className = 'err'; }
+    render();
+    const es = new EventSource(`${relay}/${topic}/sse`);
+    es.onmessage = ev => { try { const e = JSON.parse(ev.data); if (e.event === 'message' && e.message) handle(e.message); } catch (_) {} };
+    es.onerror = () => { if (!last) { $('status').textContent = T.offline; $('status').className = 'err'; } };
+  }
+  start();
+})();
+</script>
+</body>
+</html>

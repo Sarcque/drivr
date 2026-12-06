@@ -415,6 +415,7 @@
     <string name="closed_opens_day">Gesloten · opent %1$s %2$s</string>
     <string name="closed_now">Gesloten</string>
     <string name="arrival_closed">Gesloten als je aankomt (%1$s)</string>
+    <string name="arrival_closed_short">Dicht bij aankomst</string>
     <string name="arrival_open">Open als je aankomt (%1$s)</string>
     <string name="arrival_closes_soon">Sluit %1$s nadat je aankomt</string>
     <string name="hours_title">Openingstijden</string>

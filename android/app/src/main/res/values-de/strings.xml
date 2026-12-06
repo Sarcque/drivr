@@ -415,6 +415,7 @@
     <string name="closed_opens_day">Geschlossen · öffnet %1$s %2$s</string>
     <string name="closed_now">Geschlossen</string>
     <string name="arrival_closed">Geschlossen, wenn du ankommst (%1$s)</string>
+    <string name="arrival_closed_short">Bei Ankunft zu</string>
     <string name="arrival_open">Geöffnet, wenn du ankommst (%1$s)</string>
     <string name="arrival_closes_soon">Schließt %1$s nach deiner Ankunft</string>
     <string name="hours_title">Öffnungszeiten</string>

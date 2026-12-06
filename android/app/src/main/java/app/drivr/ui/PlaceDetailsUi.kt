@@ -64,7 +64,14 @@ val ClosingAmber = Color(0xFFE5A33B)
 val ClosedRed = Color(0xFFE5675F)
 
 /** "Open · closes 18:00" and, when driving there, how it will be on arrival. */
-data class OpenInfo(val text: String, val color: Color, val arrival: String? = null, val arrivalColor: Color = Color.Unspecified)
+data class OpenInfo(
+    val text: String,
+    val color: Color,
+    val arrival: String? = null,
+    val arrivalColor: Color = Color.Unspecified,
+    /** Closed by the time the driver gets there. */
+    val closedOnArrival: Boolean = false,
+)
 
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -111,7 +118,7 @@ fun openInfo(place: Place, now: LocalDateTime, travelS: Double?): OpenInfo? {
             L10n.s(R.string.arrival_closes_soon, formatDuration(ChronoUnit.MINUTES.between(arrive, there.changesAt) * 60.0)) to ClosingAmber
         else -> null
       }
-  return main.copy(arrival = arrival?.first, arrivalColor = arrival?.second ?: Color.Unspecified)
+  return main.copy(arrival = arrival?.first, arrivalColor = arrival?.second ?: Color.Unspecified, closedOnArrival = there.open == false)
 }
 
 /**
@@ -276,8 +283,10 @@ fun MyNotesSection(
 ) {
   Column(modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(stringResource(R.string.my_notes_title), color = Drivr.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-      Text("  " + stringResource(R.string.my_notes_private), color = Drivr.inactive, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Column(Modifier.weight(1f)) {
+        Text(stringResource(R.string.my_notes_title), color = Drivr.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.my_notes_private), color = Drivr.inactive, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
       Stars(note?.stars ?: 0, size = 26, onTap = onStars)
     }
     Spacer(Modifier.height(8.dp))

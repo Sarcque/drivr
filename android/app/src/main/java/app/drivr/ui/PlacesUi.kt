@@ -416,7 +416,7 @@ fun PlaceRow(
       val line = facts(p).take(2) + listOfNotNull(stringResource(R.string.open_24_7).takeIf { p.is24h && open == null })
       if (line.isNotEmpty() || open != null) {
         // Open/closed first, in its colour (the arrival warning wins: that's what matters on the way).
-        val status = open?.let { o -> if (o.arrival != null && o.arrivalColor != OpenGreen) o.arrival to o.arrivalColor else o.text to o.color }
+        val status = open?.let { o -> if (o.closedOnArrival) stringResource(R.string.arrival_closed_short) to o.arrivalColor else o.text to o.color }
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
               if (status != null) {
