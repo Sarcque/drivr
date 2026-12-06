@@ -1425,7 +1425,17 @@ class DrivrViewModel(
 
   /** Drivr's screen became visible (true) or went to the background (false). */
   fun setInForeground(visible: Boolean) {
-    inForeground.value = visible
+    phoneOnScreen = visible
+    inForeground.value = phoneOnScreen || carOnScreen
+  }
+
+  private var phoneOnScreen = true
+  private var carOnScreen = false
+
+  /** Drivr's Android Auto screen became visible (true) or went away; counts like being on screen. */
+  fun setCarOnScreen(visible: Boolean) {
+    carOnScreen = visible
+    inForeground.value = phoneOnScreen || carOnScreen
   }
 
   /**

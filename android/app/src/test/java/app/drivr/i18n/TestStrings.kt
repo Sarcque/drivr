@@ -15,22 +15,24 @@ class XmlStrings(val folder: String) : StringSource {
   val plurals: Map<String, Map<String, String>>
 
   init {
-    val file = File(RES, "$folder/strings.xml")
-    val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
     val s = mutableMapOf<String, String>()
     val p = mutableMapOf<String, Map<String, String>>()
-    val root = doc.documentElement
-    val kids = root.childNodes
-    for (i in 0 until kids.length) {
-      val e = kids.item(i) as? Element ?: continue
-      val name = e.getAttribute("name")
-      when (e.tagName) {
-        "string" -> s[name] = unescape(e.textContent)
-        "plurals" -> {
-          val items = e.getElementsByTagName("item")
-          p[name] = (0 until items.length).associate {
-            val item = items.item(it) as Element
-            item.getAttribute("quantity") to unescape(item.textContent)
+    // strings.xml, plus strings_car.xml (the Android Auto screen) where there is one.
+    for (file in listOf("strings.xml", "strings_car.xml").map { File(RES, "$folder/$it") }.filter { it.exists() }) {
+      val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+      val root = doc.documentElement
+      val kids = root.childNodes
+      for (i in 0 until kids.length) {
+        val e = kids.item(i) as? Element ?: continue
+        val name = e.getAttribute("name")
+        when (e.tagName) {
+          "string" -> s[name] = unescape(e.textContent)
+          "plurals" -> {
+            val items = e.getElementsByTagName("item")
+            p[name] = (0 until items.length).associate {
+              val item = items.item(it) as Element
+              item.getAttribute("quantity") to unescape(item.textContent)
+            }
           }
         }
       }

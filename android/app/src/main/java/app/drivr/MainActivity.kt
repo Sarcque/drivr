@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
@@ -17,7 +16,8 @@ import app.drivr.ui.NavigationScene
 import com.stadiamaps.ferrostar.core.AndroidTtsStatusListener
 
 class MainActivity : ComponentActivity(), AndroidTtsStatusListener {
-  private val viewModel: DrivrViewModel by viewModels()
+  // Shared with the Android Auto screen (see AppModule.navigation).
+  private val viewModel: DrivrViewModel get() = AppModule.navigation
 
   override fun attachBaseContext(newBase: Context) {
     super.attachBaseContext(AppLanguage.wrap(newBase))
