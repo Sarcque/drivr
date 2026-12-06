@@ -364,4 +364,14 @@
     <string name="notification_arrived_at">You have arrived at %1$s.</string>
     <string name="notification_arrived_text">You have arrived at your destination.</string>
     <string name="notification_preparing">Preparing the route…</string>
+    <string name="lane_good">You\'re in a good lane</string>
+    <string name="settings_ar_lanes">Lane detection with the camera</string>
+    <string name="settings_ar_lanes_sub">Finds the lane lines to keep the blue lane on your lane and to tell you exactly how many lanes to move. Runs on the phone, nothing is sent. Off uses less battery</string>
+    <string name="settings_record_frames">Also record AR camera frames</string>
+    <string name="settings_record_frames_sub">While AR is open, keeps two small grey camera pictures a second with the trip, so lane detection can be replayed and improved. About 60 MB per 10 minutes</string>
+    <string name="ar_lanes_paused">Lane detection paused: phone is warm</string>
+    <plurals name="lane_changes_exact">
+        <item quantity="one">%1$d lane</item>
+        <item quantity="other">%1$d lanes</item>
+    </plurals>
 </resources>

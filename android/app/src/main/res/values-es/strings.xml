@@ -363,4 +363,14 @@
     <string name="notification_arrived_at">Has llegado a %1$s.</string>
     <string name="notification_arrived_text">Has llegado a tu destino.</string>
     <string name="notification_preparing">Preparando la ruta…</string>
+    <string name="lane_good">Vas por un carril correcto</string>
+    <string name="settings_ar_lanes">Detección de carriles con la cámara</string>
+    <string name="settings_ar_lanes_sub">Reconoce las líneas de la carretera para mantener la franja azul en tu carril y decirte exactamente cuántos carriles cambiar. Funciona en el teléfono, no se envía nada. Desactivada ahorra batería</string>
+    <string name="settings_record_frames">Grabar también imágenes de la cámara RA</string>
+    <string name="settings_record_frames_sub">Guarda con el viaje dos pequeñas imágenes grises por segundo mientras la RA está abierta, para reproducir y mejorar la detección de carriles. Unos 60 MB por 10 minutos</string>
+    <string name="ar_lanes_paused">Detección de carriles en pausa: el teléfono está caliente</string>
+    <plurals name="lane_changes_exact">
+        <item quantity="one">%1$d carril</item>
+        <item quantity="other">%1$d carriles</item>
+    </plurals>
 </resources>
