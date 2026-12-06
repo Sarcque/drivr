@@ -337,3 +337,44 @@ h3{font-size:19px;letter-spacing:-.01em;line-height:1.2}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .js .rv{opacity:1;transform:none}
 }
+
+/* map scenes (scenes.js): zoom by speed, jam, tunnel */
+.scene{height:300vh}
+.sim.day{background:#eef0ea}
+.sim canvas.world{position:absolute;inset:0;width:100%;height:100%}
+.sim-haze{position:absolute;inset:0 0 auto;height:26%;background:linear-gradient(#e6e9e3 10%,rgba(238,240,234,0));pointer-events:none}
+.scene .banner{transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.scene .banner.off,.tcard.off{opacity:0;transform:translateY(-14px)}
+.zchip,.acard{position:absolute;right:12px;bottom:12px;z-index:2;background:#121519;border-radius:14px;padding:9px 14px 7px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.1}
+.zchip b,.acard b{font-size:22px;font-weight:600}
+.zchip small,.acard small{color:var(--muted);font-size:11px}
+.zmul b{color:var(--carpet-hi)}
+.tcard{position:absolute;z-index:2;left:12px;right:12px;top:12px;display:flex;gap:14px;align-items:center;background:#15181D;border-radius:18px;padding:14px 16px 12px;box-shadow:0 10px 30px -10px #000;transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.tico{width:40px;height:40px;flex:none;border-radius:11px;background:#D7262E;display:grid;place-items:center}
+.tbody{flex:1;min-width:0}
+.t1{font-weight:700;font-size:18px;line-height:1.2}
+.t2{color:var(--muted);font-size:14px;margin-top:2px}
+.tbar{height:4px;border-radius:2px;background:#22262D;margin-top:8px;overflow:hidden}
+.tbar i{display:block;height:100%;background:#D7262E;transform-origin:left;transform:scaleX(0)}
+.achip{font:600 12px var(--mono);color:#fff;background:#D7262E;border-radius:6px;padding:3px 6px 1px;margin-top:3px}
+.achip[hidden]{display:none}
+.gcard{position:absolute;z-index:2;left:12px;right:12px;top:12px;background:#15181D;border-radius:18px;padding:14px 16px 12px;box-shadow:0 10px 30px -10px #000;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.sig{grid-column:1/-1;font:600 13px var(--mono);color:#5BD39A;margin-bottom:6px;transition:color .3s}
+.sig.lost{color:var(--amber)}
+.gerr{display:flex;flex-direction:column;line-height:1.15}
+.gerr span{font-size:12.5px;color:var(--muted)}
+.gerr b{font-size:24px;font-weight:600;color:var(--muted)}
+.gerr.on b{color:var(--carpet-hi)}
+.gnote{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.qclock{position:absolute;z-index:2;right:12px;bottom:12px;background:#121519;border-radius:14px;padding:10px 14px 8px;font-size:15px;color:var(--amber)}
+.qclock[hidden]{display:none}
+.fusion-after{padding-top:clamp(56px,9vh,110px)}
+.fusion-after .lead{max-width:60ch;margin:0 0 48px}
+@media (max-width:860px){
+  .scene{height:260vh}
+  .t1{font-size:16px}.t2{font-size:13px}
+  .gerr b{font-size:20px}
+  .zchip b,.acard b{font-size:18px}
+}
+#tunnel .post b{background:#3A4048}
+@media (max-width:860px){.scene .steps li{grid-template-columns:auto 1fr}.scene .steps b{white-space:nowrap;min-width:64px}}

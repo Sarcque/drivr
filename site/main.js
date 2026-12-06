@@ -40,6 +40,21 @@
     ar_h: 'Het blauwe tapijt, op de echte weg.',
     ar_p: 'Zet je telefoon in een houder en Drivr legt de route over het camerabeeld, vastgezet op de strooklijnen die hij een paar meter voor je vindt. Hij tekent alleen als het klopt: niet als de camera het dashboard ziet, niet bij zwakke GPS.',
     ar_c1: 'Laagstaande zon, auto voor je', ar_c2: 'Rechtsaf over 300 m', ar_c3: '20 m, de pijl groeit', ar_c4: 'Rechtdoor, in de regen', ar_c5: 'Richting de afrit', ar_c6: 'Spookrijden: meteen rood',
+    zm_h: 'Ingezoomd op je snelheid.',
+    zm_s1: 'In de stad blijft de kaart dichtbij: de gebouwen, de zijstraten, de volgende hoek.',
+    zm_s2: 'Sneller, en hij zoomt uit. Elke stap uit verdubbelt de weg die je voor je ziet.',
+    zm_s3: 'Op de A2 zie je ongeveer vier keer zoveel weg als in de stad, zodat de kaart nooit onder de auto door raast.',
+    zm_s4: 'Vijftien seconden voor een afrit zoomt hij weer in, zodat je de splitsing zelf ziet. Nooit een sprong, altijd vloeiend.',
+    zm_road: 'weg vooruit',
+    jm_h: 'Rood voordat je de remlichten ziet.',
+    jm_s1: 'De file staat op je route voordat je er bent: rood waar hij stilstaat, oranje waar het langzamer gaat, en de zes minuten zitten al in je aankomsttijd.',
+    jm_s2k: 'Erin', jm_s2: 'Aftellen erdoorheen: hoeveel er nog over is en hoe ver je bent. De kaart zoomt in, want je kruipt.',
+    jm_s3k: 'Vrij', jm_s3: 'Het rood stopt, de kaart verdwijnt, de aankomsttijd blijft staan.',
+    jm_arr: 'Aankomst',
+    tu_s1k: 'Ingang', tu_s1: 'Bij de tunnelmond valt GPS weg. De gyroscoop en versnellingsmeter tellen elke meter en elke bocht door.',
+    tu_s2k: 'File', tu_s2: '45 seconden stilstaan onder de rivier. De telefoon voelt dat je stilstaat, dus de pijl staat ook stil.',
+    tu_s3k: 'Uitgang', tu_s3: 'Aan de andere kant op een paar meter van waar je echt bent. GPS neemt het weer over, zonder sprong.',
+    tu_gps: 'Alleen GPS', tu_off: 'naast waar je echt bent',
     fu_h: 'Rijdt door als GPS stopt.',
     fu_p: 'In een tunnel nemen de gyroscoop en versnellingsmeter het over, zoals de ingebouwde navigatie van een auto. Drivr leert tijdens de rit hoe je telefoon in de houder zit, dus elke houder werkt.',
     fu_tunnel: 'Tunnel 2,5 km · 45 s file',
@@ -144,8 +159,8 @@
   /* ---------- lanes simulator ---------- */
   const lanesSec = $('#lanes');
   const car = $('#simCar'), carpet = $('#simCarpet'), ramp = $('#simRamp'), dash = $('#simDash');
-  const dist = $('#simDist'), hint = $('#simHint'), lanesEl = $$('#simLanes span'), steps = $$('.steps li');
-  const speedEl = $('#simSpeed'), prog = $('#simProg');
+  const dist = $('#simDist'), hint = $('#simHint'), lanesEl = $$('#simLanes span'), steps = $$('#lanes .steps li');
+  const speedEl = $('#simSpeed'), prog = $('#lanes .lanes-progress i');
   const LANE = [68, 124, 180, 236, 292];
   function laneX(l) { const i = Math.min(3, Math.floor(l)); return lerp(LANE[i], LANE[i + 1] || LANE[4], ease(clamp(l - i))); }
   function fmtDist(m) {
@@ -245,38 +260,6 @@
       }
     });
   }
-
-  /* ---------- tunnel animation ---------- */
-  const tunnel = $('#tunnel'), ghost = $('#ghost'), fused = $('#fused'), sig = $('#signalTxt');
-  let tunnelOn = false, t0 = 0;
-  const tio = new IntersectionObserver(es => es.forEach(e => {
-    tunnelOn = e.isIntersecting;
-    if (tunnelOn) { t0 = performance.now(); requestAnimationFrame(tunnelFrame); }
-  }), { threshold: .2 });
-  tio.observe(tunnel);
-  // true position over a 9 s loop: drive in, queue (stand still) in the middle, drive out
-  function truePos(t) {
-    if (t < 3.2) return lerp(30, 300, t / 3.2);
-    if (t < 4.2) return lerp(300, 330, ease((t - 3.2) / 1));
-    if (t < 5.4) return 330;                       // queue
-    if (t < 6.4) return lerp(330, 360, ease((t - 5.4) / 1));
-    return lerp(360, 610, (t - 6.4) / 2.6);
-  }
-  let lastGps = 30;
-  function tunnelFrame(now) {
-    if (!tunnelOn) return;
-    const t = ((now - t0) / 1000) % 9;
-    const x = truePos(t);
-    const inT = x > 172 && x < 468;
-    if (!inT) lastGps = x + Math.sin(now / 90) * 3;
-    fused.setAttribute('transform', `translate(${x.toFixed(1)} 140)`);
-    ghost.setAttribute('transform', `translate(${lastGps.toFixed(1)} 128)`);
-    ghost.style.opacity = inT ? .55 : 1;
-    sig.textContent = inT ? (lang === 'nl' ? 'GPS weg · gyro + versnelling' : 'GPS lost · gyro + accelerometer') : 'GPS ●●●●';
-    sig.style.fill = inT ? '#F5C04A' : '';
-    requestAnimationFrame(tunnelFrame);
-  }
-  if (reduced) { fused.setAttribute('transform', 'translate(330 140)'); ghost.setAttribute('transform', 'translate(180 128)'); }
 
   /* ---------- voice typewriter ---------- */
   const sayEl = $('#sayText'), langLis = $$('#langs li'), vImgs = $$('#voiceStack img');

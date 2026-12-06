@@ -18,6 +18,9 @@ Static page, no build step: `index.html`, `styles.css`, `main.js` and `assets/`.
   together with the AR snapshots, with English and Dutch captions. App screens in `assets/screens` are
   the Paparazzi snapshots from `android/app/src/test/snapshots`, as WebP, except `lang-*.webp`, which
   come from the same renderer in portrait.
+- Scroll scenes: `scenes.js` draws three pinned, scroll-driven scenes on a canvas as a pitched map in the
+  app's day style: zoom by speed (a port of `DrivingZoom.targetZoom`), a jam on the route with the
+  traffic card, and a tunnel where GPS drops out. They are illustrations, not app screenshots.
 - Fonts: Overpass and Overpass Mono (SIL Open Font License), self-hosted.
 - Download button: `https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk`.
 - Live location: `live/index.html` is the page people open from a link shared in the app
