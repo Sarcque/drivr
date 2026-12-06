@@ -25,6 +25,9 @@ object JamDetour {
   /** Valhalla's default limit is 50 exclude locations. */
   const val MAX_POINTS = 40
 
+  /** Valhalla's own limit; only the second try (around a closure) uses the last ten. */
+  const val SERVER_LIMIT = 50
+
   /** Points this close to the car are left out: excluding the road we are on gives no route. */
   const val NEAR_CAR_M = 250.0
 
@@ -65,9 +68,70 @@ object JamDetour {
     return out.take(MAX_POINTS)
   }
 
-  /** Points around the costly traffic on [route], or empty when there is nothing worth avoiding. */
-  fun avoidPointsFor(route: List<LatLon>, events: List<TrafficEvent>): List<AvoidPoint> =
-      avoidPoints(route, worthAvoiding(route, events))
+  /**
+   * Points around the costly traffic on [route], or empty when there is nothing worth avoiding.
+   *
+   * A closure is excluded along its own lines, and along every closure that runs beside it the
+   * same way: NDW reports a closed motorway per carriageway (A12 at Utrecht: main and parallel
+   * carriageway apart), and points on only the one we drive just move the route over to the
+   * other, closed just the same. Those go first, then the jams.
+   */
+  fun avoidPointsFor(route: List<LatLon>, events: List<TrafficEvent>): List<AvoidPoint> {
+    val stretches = worthAvoiding(route, events)
+    if (route.size < 2 || stretches.isEmpty()) return emptyList()
+    val closed = RouteChoice.closedStretches(stretches)
+    val closures =
+        (stretches.filter { it.event.kind == TrafficKind.ROAD_CLOSED } + RouteChoice.closuresAlongside(route, events, closed))
+            .filter { it.distanceM < LOOK_AHEAD_M }
+            .distinctBy { it.event.id }
+    val car = route.first()
+    val out = ArrayList<AvoidPoint>()
+    for (c in closures) {
+      for (p in alongLine(c.event.geometry, SPACING_M)) {
+        if (metres(p.at, car) >= NEAR_CAR_M && out.none { metres(it.at, p.at) < 50 && angle(it.headingDeg, p.headingDeg) < 30 }) out += p
+      }
+    }
+    val jams = stretches.filter { it.event.kind != TrafficKind.ROAD_CLOSED }
+    return (out.take(MAX_POINTS) + avoidPoints(route, jams)).take(MAX_POINTS)
+  }
+
+  /**
+   * When the way around ([aroundRoute], asked for with [previous]) still runs into a closure, the
+   * points for a second try: the first ones plus those for the closures on the new route. Null
+   * when it is open (or there's no room for more points).
+   */
+  fun secondTry(previous: List<AvoidPoint>, aroundRoute: List<LatLon>, events: List<TrafficEvent>): List<AvoidPoint>? {
+    val (_, closures) = RouteChoice.traffic(aroundRoute, events)
+    if (closures == 0) return null
+    val more = avoidPointsFor(aroundRoute, events.filter { it.kind == TrafficKind.ROAD_CLOSED })
+    if (more.isEmpty()) return null
+    val room = SERVER_LIMIT - previous.size
+    if (room <= 0) return null
+    return previous + more.take(room)
+  }
+
+  /**
+   * Points every [spacing] metres along [line] (an event's own geometry), heading the way it runs.
+   * Wider spacing for long lines, so one closure can't use up all [MAX_POINTS].
+   */
+  internal fun alongLine(line: List<LatLon>, spacing: Double): List<AvoidPoint> {
+    if (line.size < 2) return emptyList()
+    val l = Line(line)
+    if (l.length <= 0) return emptyList()
+    val step = maxOf(spacing, l.length / (MAX_POINTS / 2))
+    val n = maxOf(1, (l.length / step).toInt())
+    return (0..n).mapNotNull { l.at(l.length * it / n) }
+  }
+
+  private fun metres(a: LatLon, b: LatLon): Double {
+    val p = xy(b, a)
+    return hypot(p[0], p[1])
+  }
+
+  private fun angle(a: Double, b: Double): Double {
+    val d = kotlin.math.abs(a - b) % 360
+    return if (d > 180) 360 - d else d
+  }
 
   /** A polyline in local metres, to find the point (and heading) at a distance along it. */
   private class Line(route: List<LatLon>) {

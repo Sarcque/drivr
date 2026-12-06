@@ -21,10 +21,19 @@ data class ScoredRoute(
     val borderDelaySeconds: Double = 0.0,
     /** Asked for on purpose to go around the jams/closures on the quickest way. */
     val aroundJam: Boolean = false,
+    /** ...and what it goes around is a closure on the other ways. */
+    val aroundClosure: Boolean = false,
 ) {
   /** Expected time with traffic. A closure costs a lot: it usually means a long detour. */
   val totalSeconds: Double
-    get() = baseSeconds + trafficSeconds + borderDelaySeconds + closures * CLOSURE_PENALTY_S
+    get() = driveSeconds + closures * CLOSURE_PENALTY_S
+
+  /**
+   * The time shown: driving time with traffic, without the guessed closure detour (that is only
+   * for ranking; a closed route is marked as closed instead of given a made-up time).
+   */
+  val driveSeconds: Double
+    get() = baseSeconds + trafficSeconds + borderDelaySeconds
 
   companion object {
     const val CLOSURE_PENALTY_S = 20 * 60.0
@@ -48,12 +57,65 @@ object RouteChoice {
   const val MIN_SAVING_S = 3 * 60.0
   const val MIN_SAVING_FRACTION = 0.05
 
-  /** Delay from the traffic on [route] and the number of closures on it. */
+  /**
+   * Delay from the traffic on [route] and the number of closed stretches on it. NDW often reports
+   * one closure several times (Rijkswaterstaat's own record, the regional one, each carriageway
+   * apart), and a jam twice: overlapping reports count once.
+   */
   fun traffic(route: List<LatLon>, events: List<TrafficEvent>): Pair<Double, Int> {
     val costly = costly(route, events)
-    val closures = costly.count { it.event.kind == TrafficKind.ROAD_CLOSED }
-    val delay = costly.filter { it.event.kind != TrafficKind.ROAD_CLOSED }.sumOf { delayOf(it) }
+    val closures = closedStretches(costly).size
+    val delay = distinctJams(costly.filter { it.event.kind != TrafficKind.ROAD_CLOSED }).sumOf { delayOf(it) }
     return delay to closures
+  }
+
+  /** The closed parts of the route, overlapping closure reports merged, in route order. */
+  fun closedStretches(costly: List<TrafficAhead>): List<ClosedRange<Double>> {
+    val spans =
+        costly.filter { it.event.kind == TrafficKind.ROAD_CLOSED && it.endM != null }.map { it.distanceM..it.endM!! }.sortedBy { it.start }
+    val out = ArrayList<ClosedRange<Double>>()
+    for (s in spans) {
+      val last = out.lastOrNull()
+      if (last != null && s.start <= last.endInclusive + MERGE_GAP_M) out[out.size - 1] = last.start..maxOf(last.endInclusive, s.endInclusive)
+      else out += s
+    }
+    return out
+  }
+
+  /** A jam reaching further than this into a "closure" means traffic drives through it. */
+  const val JAM_INTO_CLOSURE_M = 300.0
+
+  /** Closures this close together are one closed stretch: one detour gets around both. */
+  const val MERGE_GAP_M = 1_000.0
+
+  /** A jam reported twice over the same stretch: only the report with the biggest delay counts. */
+  private fun distinctJams(jams: List<TrafficAhead>): List<TrafficAhead> {
+    val kept = ArrayList<TrafficAhead>()
+    for (j in jams.sortedByDescending { delayOf(it) }) {
+      val end = j.endM
+      val dup =
+          end != null &&
+              kept.any { k ->
+                val kEnd = k.endM ?: return@any false
+                val shared = minOf(end, kEnd) - maxOf(j.distanceM, k.distanceM)
+                shared > 0.5 * minOf(end - j.distanceM, kEnd - k.distanceM)
+              }
+      if (!dup) kept += j
+    }
+    return kept
+  }
+
+  /**
+   * Closures beside [route] that run the same way (within [RouteTraffic.ahead]'s looser tolerance)
+   * and overlap one of its [closed] stretches: the parallel carriageway of the same closed
+   * motorway. A way around must skip those too, or the routing engine just moves over to it.
+   */
+  fun closuresAlongside(route: List<LatLon>, events: List<TrafficEvent>, closed: List<ClosedRange<Double>>): List<TrafficAhead> {
+    if (closed.isEmpty()) return emptyList()
+    return RouteTraffic.ahead(route, events.filter { it.kind == TrafficKind.ROAD_CLOSED }).filter { a ->
+      val end = a.endM ?: return@filter false
+      closed.any { it.start - MERGE_GAP_M < end && a.distanceM < it.endInclusive + MERGE_GAP_M }
+    }
   }
 
   /**
@@ -63,16 +125,20 @@ object RouteChoice {
   fun costly(route: List<LatLon>, events: List<TrafficEvent>): List<TrafficAhead> {
     if (route.size < 2 || events.isEmpty()) return emptyList()
     val ahead = RouteTraffic.ahead(route, events)
-    // Stretches with moving (if slow) traffic reported on them.
+    // Stretches with moving (if slow) traffic reported on them. Only jams and slow traffic: a lane
+    // closure ahead of a full closure (where the lanes are narrowed down) says nothing about it.
     val moving =
-        ahead.filter { it.event.kind != TrafficKind.ROAD_CLOSED && it.endM != null }.map { it.distanceM..it.endM!! }
+        ahead.filter { (it.event.kind == TrafficKind.JAM || it.event.kind == TrafficKind.SLOW) && it.endM != null }.map { it.distanceM..it.endM!! }
     return ahead.filter { a ->
       if (a.event.kind == TrafficKind.ROAD_CLOSED) {
         // A closure only blocks us if it covers the road we drive (both ends on the route), and
         // NDW doesn't also report a jam there: traffic queuing through it means it's a lane or
         // shoulder closure, not the whole road (seen on the A27 at Gorinchem).
         val end = a.endM ?: return@filter false
-        moving.none { it.start < end && a.distanceM < it.endInclusive }
+        // Really into it, that is: the queue in front of a real closure may just touch its start.
+        moving.none { minOf(end, it.endInclusive) - maxOf(a.distanceM, it.start) > minOf(JAM_INTO_CLOSURE_M, 0.5 * (end - a.distanceM)) } &&
+            // And it must be our carriageway, not the parallel one or a slip road beside it.
+            RouteTraffic.liesOn(route, a.event.geometry)
       } else {
         delayOf(a) > 0
       }
@@ -159,9 +225,17 @@ object RouteChoice {
     val need = maxOf(MIN_SAVING_S, current.totalSeconds * MIN_SAVING_FRACTION)
     return candidates
         .filter { (_, s) -> current.totalSeconds - s.totalSeconds >= need }
+        // Never from an open road onto a closed one, however its numbers add up.
+        .filter { (_, s) -> s.closures <= current.closures }
         .filter { (r, _) -> overlap(geometryOf(r), currentGeometry) < SAME_ROUTE_OVERLAP }
         .minByOrNull { it.second.totalSeconds }
   }
+
+  /**
+   * Quickest first, but every open route before any route with a closure on it: a closed road
+   * can't be driven at all, the [ScoredRoute.CLOSURE_PENALTY_S] is only a guess at the detour.
+   */
+  val QUICKEST_OPEN_FIRST: Comparator<ScoredRoute> = compareBy<ScoredRoute>({ it.closures > 0 }, { it.totalSeconds })
 
   /** Above this share of shared road, two routes count as the same way. */
   const val SAME_ROUTE_OVERLAP = 0.9

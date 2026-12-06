@@ -200,6 +200,7 @@
     <string name="route_choice_via">via %1$s</string>
     <string name="route_choice_traffic_delay">%1$s traffic delay</string>
     <string name="route_choice_around_jam">Around the traffic</string>
+    <string name="route_choice_around_closure">Around the road closure</string>
     <string name="route_choice_closed">Road closed on this route</string>
     <string name="route_choice_fastest">Fastest</string>
     <string name="route_choice_same_time">Same time</string>

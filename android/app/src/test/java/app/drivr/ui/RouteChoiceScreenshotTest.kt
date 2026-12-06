@@ -2,6 +2,7 @@ package app.drivr.ui
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,28 @@ class RouteChoiceScreenshotTest {
           FasterRouteCard(savesSeconds = 11 * 60.0, via = "N322", currentDelaySeconds = 27 * 60.0, onSwitch = {}, onKeep = {})
           RouteChoiceCard(listOf(a2, a27), selected = 0, onSelect = {}, onGo = {})
         }
+      }
+    }
+  }
+
+  /**
+   * West of Utrecht to Apeldoorn with the A12 closed for the weekend (Sat 6 Dec 2026, real NDW and
+   * Valhalla data, see RoadClosureTest): the open way around first, the closed ones marked.
+   */
+  @Test
+  fun route_choice_a12_closed_nl() {
+    app.drivr.i18n.TestStrings.install(app.drivr.i18n.XmlStrings("values-nl"))
+    paparazzi.unsafeUpdateConfig(deviceConfig = device.copy(locale = "nl"))
+    val f = app.drivr.traffic.ClosureFixture()
+    val labels = listOf(f.around) + f.valhalla.take(2)
+    val via = f.via(labels)
+    val options =
+        labels.mapIndexed { i, l -> f.score(l).copy(via = via[i], aroundJam = l == f.around, aroundClosure = l == f.around) }
+            .sortedWith(compareBy(app.drivr.traffic.RouteChoice.QUICKEST_OPEN_FIRST) { it })
+    // Just the card: the map behind it would be another trip.
+    paparazzi.snapshot {
+      Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFE8E6E1)).padding(horizontal = 12.dp, vertical = 36.dp)) {
+        RouteChoiceCard(options, selected = 0, onSelect = {}, onGo = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
       }
     }
   }

@@ -30,6 +30,7 @@ import app.drivr.R
 import app.drivr.i18n.L10n
 import app.drivr.traffic.BorderInfo
 import app.drivr.traffic.BorderSource
+import app.drivr.traffic.RouteChoice
 import app.drivr.traffic.ScoredRoute
 import java.time.Instant
 import java.time.ZoneId
@@ -104,8 +105,10 @@ fun RouteChoiceCard(
     /** A line above the button (e.g. why it is a preview), instead of "Times include live traffic". */
     note: String? = null,
 ) {
-  val fastest = options.minOf { it.totalSeconds }
-  val fastestIndex = options.indexOfFirst { it.totalSeconds == fastest }
+  // The quickest open route; a closed one is never "fastest" while there is an open one.
+  val fastestIndex = options.indices.minWithOrNull(compareBy(RouteChoice.QUICKEST_OPEN_FIRST) { options[it] }) ?: 0
+  val fastest = options[fastestIndex].driveSeconds
+  val anyOpen = options.any { it.closures == 0 }
   Column(
       modifier
           .fillMaxWidth()
@@ -129,7 +132,7 @@ fun RouteChoiceCard(
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            formatDuration(o.totalSeconds),
+            formatDuration(o.driveSeconds),
             color = Drivr.text,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
@@ -146,9 +149,11 @@ fun RouteChoiceCard(
           trafficNote(o)?.let { (text, color) -> Text(text, color = color, fontSize = 12.sp, maxLines = 1) }
           o.border?.let { BorderLines(it, o.borderDelaySeconds) }
         }
-        val extra = o.totalSeconds - fastest
+        val extra = o.driveSeconds - fastest
         if (i == fastestIndex) {
           Text(stringResource(R.string.route_choice_fastest), color = Drivr.ok, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        } else if (o.closures > 0 && anyOpen) {
+          // Closed: the red line says it all, a time difference would only mislead.
         } else if (extra < 60) {
           Text(stringResource(R.string.route_choice_same_time), color = Drivr.textMuted, fontSize = 13.sp)
         } else {
@@ -218,6 +223,7 @@ private fun trafficNote(o: ScoredRoute): Pair<String, Color>? =
     when {
       o.closures > 0 -> L10n.s(R.string.route_choice_closed) to TrafficColors.jam
       o.trafficSeconds >= 60 -> L10n.s(R.string.route_choice_traffic_delay, formatDuration(o.trafficSeconds)) to TrafficColors.slow
+      o.aroundJam && o.aroundClosure -> L10n.s(R.string.route_choice_around_closure) to Drivr.ok
       o.aroundJam -> L10n.s(R.string.route_choice_around_jam) to Drivr.ok
       else -> null
     }

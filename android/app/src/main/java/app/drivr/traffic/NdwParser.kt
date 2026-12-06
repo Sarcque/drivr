@@ -55,6 +55,9 @@ object NdwParser {
     var queue: Double? = null
     var start: Instant? = null
     var end: Instant? = null
+    val periods = ArrayList<ClosedRange<Instant>>()
+    val exceptions = ArrayList<ClosedRange<Instant>>()
+    private var periodStart: Instant? = null
 
     fun text(path: ArrayDeque<String>, t: String) {
       if (t.isEmpty()) return
@@ -68,6 +71,19 @@ object NdwParser {
         "queueLength" -> queue = t.toDoubleOrNull()
         "overallStartTime" -> start = runCatching { Instant.parse(t) }.getOrNull()
         "overallEndTime" -> end = runCatching { Instant.parse(t) }.getOrNull()
+        // Valid periods (e.g. "only at night") and exception periods within the overall span.
+        "startOfPeriod" -> periodStart = runCatching { Instant.parse(t) }.getOrNull()
+        "endOfPeriod" -> {
+          val from = periodStart
+          val to = runCatching { Instant.parse(t) }.getOrNull()
+          if (from != null && to != null && !to.isBefore(from)) {
+            when {
+              path.contains("exceptionPeriod") -> exceptions += from..to
+              path.contains("validPeriod") -> periods += from..to
+            }
+          }
+          periodStart = null
+        }
         "abnormalTrafficType",
         "roadOrCarriagewayOrLaneManagementType",
         "vehicleObstructionType",
@@ -101,7 +117,7 @@ object NdwParser {
             val lo = lon ?: line.firstOrNull()?.lon ?: return null
             listOf(LatLon(la, lo))
           }
-      return TrafficEvent(id, kind, geometry, bearing, delay, queue, start, end)
+      return TrafficEvent(id, kind, geometry, bearing, delay, queue, start, end, periods, exceptions)
     }
   }
 
