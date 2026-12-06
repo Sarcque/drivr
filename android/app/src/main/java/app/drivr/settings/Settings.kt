@@ -63,6 +63,10 @@ data class Settings(
     val recordTrips: Boolean = false,
     /** Developer: with [recordTrips], also keep small grey AR camera frames for replaying lane detection. */
     val recordCameraFrames: Boolean = false,
+    /** Live location sharing: the name the follower sees ("Joris"); blank = none. */
+    val shareName: String = "",
+    /** Live location sharing: ntfy server for the encrypted updates; blank = ntfy.sh. */
+    val shareRelay: String = "",
 )
 
 /** Settings kept in SharedPreferences, exposed as a flow. */
@@ -97,6 +101,8 @@ class SettingsStore(context: Context) {
         .putBoolean("showTestDrive", next.showTestDrive)
         .putBoolean("recordTrips", next.recordTrips)
         .putBoolean("recordCameraFrames", next.recordCameraFrames)
+        .putString("shareName", next.shareName)
+        .putString("shareRelay", next.shareRelay)
         .apply()
     app.drivr.location.TripRecorder.enabled = next.recordTrips
     app.drivr.ar.FrameRecorder.enabled = next.recordTrips && next.recordCameraFrames
@@ -127,6 +133,8 @@ class SettingsStore(context: Context) {
             showTestDrive = prefs.getBoolean("showTestDrive", d.showTestDrive),
             recordTrips = prefs.getBoolean("recordTrips", d.recordTrips),
             recordCameraFrames = prefs.getBoolean("recordCameraFrames", d.recordCameraFrames),
+            shareName = prefs.getString("shareName", d.shareName) ?: "",
+            shareRelay = prefs.getString("shareRelay", d.shareRelay) ?: "",
             units = runCatching { Units.valueOf(prefs.getString("units", d.units.name)!!) }.getOrDefault(d.units),
             mapTheme = runCatching { MapTheme.valueOf(prefs.getString("mapTheme", d.mapTheme.name)!!) }.getOrDefault(d.mapTheme),
         )
