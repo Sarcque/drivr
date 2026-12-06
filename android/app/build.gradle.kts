@@ -104,6 +104,11 @@ dependencies {
     // "Hey Drivr" voice commands: Vosk offline speech recognition (Apache-2.0, no key, no cloud).
     implementation(libs.vosk.android)
 
+    // Android Auto: the Car App Library (navigation templates) and Ferrostar's mapping of trip
+    // state onto it (maneuver icons, lanes, travel estimates, the car's NavigationManager).
+    implementation(libs.car.app)
+    implementation(libs.ferrostar.car.app)
+
     implementation(platform(libs.okhttp.bom))
     implementation(libs.okhttp)
 

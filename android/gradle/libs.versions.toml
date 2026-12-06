@@ -15,6 +15,7 @@ orgjson = "20250517"
 camerax = "1.6.2"
 paparazzi = "2.0.0-alpha04"
 vosk = "0.3.75"
+car-app = "1.7.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
@@ -40,6 +41,9 @@ camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax"
 orgjson = { module = "org.json:json", version.ref = "orgjson" }
 kxml2 = { module = "net.sf.kxml:kxml2", version.ref = "kxml2" }
 junit = { module = "junit:junit", version.ref = "junit" }
+car-app = { module = "androidx.car.app:app", version.ref = "car-app" }
+car-app-testing = { module = "androidx.car.app:app-testing", version.ref = "car-app" }
+ferrostar-car-app = { module = "com.stadiamaps.ferrostar:car-app", version.ref = "ferrostar" }
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
 
 [plugins]

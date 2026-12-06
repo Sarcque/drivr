@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto screen (app/drivr/car). -->
+<resources>
+    <string name="car_search">Search</string>
+    <string name="car_nearby">Nearby</string>
+    <string name="car_along_route">Along the route</string>
+    <string name="car_add_stop">Add stop</string>
+    <string name="car_end_trip">End</string>
+    <string name="car_retry">Try again</string>
+    <string name="car_search_hint">Where to?</string>
+    <string name="car_search_stop_hint">Stop on the way: fuel, coffee, an address…</string>
+    <string name="car_arrived">You have arrived</string>
+    <string name="car_route_to">Route to %1$s</string>
+    <string name="car_stop_added">Stop added: %1$s</string>
+    <string name="car_no_results">Nothing found</string>
+    <string name="car_ahead">%1$s ahead</string>
+    <string name="car_location_needed">Allow location access for Drivr on your phone</string>
+</resources>
