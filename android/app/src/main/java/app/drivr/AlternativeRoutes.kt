@@ -35,17 +35,21 @@ class AlternativeRoutesClient(private val routing: app.drivr.routing.FailoverRou
       }
 
   /**
-   * The one best route that doesn't drive through [points] in their direction (Valhalla
-   * `exclude_locations`): the way around jams and closures, see [JamDetour].
+   * The one best route that skips [avoid]: its points in their direction (Valhalla
+   * `exclude_locations`) and its boxes whatever the direction (`exclude_polygons`). The way around
+   * jams and closures, see [JamDetour.findOpenWay].
    */
-  suspend fun around(from: UserLocation, waypoints: List<Waypoint>, points: List<AvoidPoint>): Route? =
-      if (points.isEmpty()) null
+  suspend fun around(from: UserLocation, waypoints: List<Waypoint>, avoid: app.drivr.traffic.Avoid): List<Route> =
+      if (avoid.points.isEmpty() && avoid.boxes.isEmpty()) emptyList()
       else
           routing
               .routes(from, waypoints, hedgeAfterMs = 4_000) { body ->
-                body.put("exclude_locations", excludeLocations(points)).put("alternates", 0)
+                if (avoid.points.isNotEmpty()) body.put("exclude_locations", excludeLocations(avoid.points))
+                if (avoid.boxes.isNotEmpty()) body.put("exclude_polygons", BorderChecks.avoidPoints(avoid.boxes, app.drivr.traffic.JamDetour.BOX_HALF_M))
+                // Two more ways that skip the same roads, so there is still a choice.
+                body.put("alternates", 2)
               }
-              .firstOrNull { it.geometry.size >= 2 }
+              .filter { it.geometry.size >= 2 }
 }
 
 /** Valhalla `exclude_locations`: each point only blocks the carriageway in [AvoidPoint.headingDeg]. */
@@ -89,8 +93,8 @@ fun rankRoutes(
     routes: List<Route>,
     events: List<TrafficEvent>,
     border: BorderContext? = null,
-    /** The route asked for around the jams ([JamDetour]), if any. */
-    aroundJam: Route? = null,
+    /** The routes asked for around the jams and closures ([JamDetour]), if any. */
+    aroundJam: List<Route> = emptyList(),
 ): List<RouteOption> {
   val via = RouteChoice.viaLabels(routes.map { r -> r.steps.map { RouteChoice.stepRoad(it.roadName, it.instruction, it.distance) } })
   val geometries = routes.map { r -> r.geometry.map { LatLon(it.lat, it.lng) } }
@@ -120,11 +124,11 @@ fun rankRoutes(
             info = (info ?: BorderInfo(null, liveChecked = border.reports != null)).copy(controlsOnRoute = onRoute, avoidsControls = avoided)
           }
         }
-        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay, aroundJam = r === aroundJam))
+        RouteOption(r, ScoredRoute(r.steps.sumOf { it.duration }, r.distance, delay, closures, via[i], info, borderDelay, aroundJam = aroundJam.any { it === r }))
       }
   // The way around was asked for because of a closure when the others run into one.
-  val closedElsewhere = scored.any { it.route !== aroundJam && it.score.closures > 0 }
-  val labelled = scored.map { if (it.route === aroundJam && closedElsewhere) it.copy(score = it.score.copy(aroundClosure = true)) else it }
+  val closedElsewhere = scored.any { o -> aroundJam.none { it === o.route } && o.score.closures > 0 }
+  val labelled = scored.map { if (it.score.aroundJam && closedElsewhere) it.copy(score = it.score.copy(aroundClosure = true)) else it }
   return RouteChoice.distinct(labelled.sortedWith(compareBy(RouteChoice.QUICKEST_OPEN_FIRST) { it.score }), { it.geometry }) { a, b ->
     a.score.border?.crossing?.id == b.score.border?.crossing?.id
   }

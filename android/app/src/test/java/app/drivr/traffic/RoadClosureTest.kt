@@ -113,6 +113,84 @@ class RoadClosureTest {
     assertNull(RouteChoice.betterThan(open, f.geom(f.around), listOf(0 to closed)) { f.geom("valhalla 0") })
   }
 
+  // ---- The search for an open way (JamDetour.findOpenWay), with the recorded answers ----------
+
+  private fun search(f: ClosureFixture, asked: MutableList<Avoid>, server: (Avoid) -> String?): String? =
+      kotlinx.coroutines.runBlocking {
+        JamDetour.findOpenWay(f.geom("valhalla 0"), f.events, { label: String -> f.geom(label) }) { a -> asked += a; server(a) }
+      }
+
+  @Test
+  fun a_server_that_takes_the_points_gives_the_open_way_at_once() {
+    val f = ClosureFixture()
+    val asked = ArrayList<Avoid>()
+    assertEquals(f.around, search(f, asked) { f.around })
+    assertEquals(1, asked.size)
+    assertTrue(asked.single().boxes.isEmpty())
+  }
+
+  @Test
+  fun a_server_that_ignores_the_points_gets_boxes_on_the_closed_road() {
+    // The routing server answers as if there were no points: the same closed A12 every time.
+    // Then boxes go on every closed line seen; FOSSGIS's recorded answer to those boxes (and no
+    // points) is the open way via the A2 and the A27, 78 min.
+    val f = ClosureFixture()
+    val asked = ArrayList<Avoid>()
+    val got = search(f, asked) { a -> if (a.boxes.isEmpty()) "valhalla 0" else "around (boxes only)" }
+    assertEquals("around (boxes only)", got)
+    assertEquals(0, f.score(got!!).closures)
+    assertEquals(78.0, f.score(got).driveSeconds / 60, 2.0)
+    val boxes = asked.last().boxes
+    // On the main and the parallel carriageway, never at the junctions (Oudenrijn, Lunetten).
+    assertTrue(boxes.size in 4..JamDetour.MAX_BOXES)
+    val main = f.events.first { it.id == "RWS01_M1186366_SHUTDOWN_D2_WWA" }.geometry
+    val parallel = f.events.first { it.id == "NLRWS_0005584992_1" }.geometry
+    assertTrue(boxes.any { RouteTraffic.liesOn(main, listOf(it, it), 5.0) })
+    assertTrue(boxes.any { RouteTraffic.liesOn(parallel, listOf(it, it), 5.0) })
+    // Within the server's 10 km outline limit for exclude polygons.
+    assertTrue(boxes.size * 8 * JamDetour.BOX_HALF_M <= 10_000)
+  }
+
+  @Test
+  fun a_server_that_refuses_the_points_is_asked_with_boxes_only() {
+    val f = ClosureFixture()
+    val asked = ArrayList<Avoid>()
+    val got = search(f, asked) { a -> if (a.points.isNotEmpty()) null else "around (boxes only)" }
+    assertEquals("around (boxes only)", got)
+    assertEquals(2, asked.size)
+    assertTrue(asked[1].points.isEmpty() && asked[1].boxes.isNotEmpty())
+  }
+
+  @Test
+  fun when_nothing_open_comes_back_it_stops_and_keeps_the_least_closed() {
+    val f = ClosureFixture()
+    val asked = ArrayList<Avoid>()
+    assertEquals("valhalla 0", search(f, asked) { "valhalla 0" })
+    assertTrue(asked.size in 2..JamDetour.MAX_TRIES)
+    // No answer at all: null, so the plain routes stand (marked closed).
+    assertNull(search(f, ArrayList()) { null })
+  }
+
+  @Test
+  fun the_carriageway_switch_is_fixed_by_the_next_try() {
+    // The old points-on-our-carriageway answer (parallel carriageway, still closed) comes first;
+    // the next try adds that carriageway and gets the open way.
+    val f = ClosureFixture()
+    val asked = ArrayList<Avoid>()
+    val got = search(f, asked) { if (asked.size == 1) f.oldAround else f.around }
+    assertEquals(f.around, got)
+    assertEquals(2, asked.size)
+    assertTrue(asked[1].points.size > asked[0].points.size || asked[1].boxes.isNotEmpty())
+  }
+
+  @Test
+  fun the_way_around_comes_with_two_open_alternatives() {
+    // Asked with alternates=2 and the same points, FOSSGIS gave two more ways (recorded): both open.
+    val f = ClosureFixture()
+    for (l in listOf(f.around, "around, alternative 1", "around, alternative 2")) assertEquals(l, 0, f.score(l).closures)
+    assertEquals(listOf(78.0, 86.0, 91.0), listOf(f.around, "around, alternative 1", "around, alternative 2").map { Math.round(f.score(it).driveSeconds / 60).toDouble() })
+  }
+
   /** Metres between two points (points within a few km). */
   private fun metres(a: LatLon, b: LatLon): Double {
     val r = 6_371_008.8

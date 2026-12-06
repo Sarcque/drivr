@@ -49,10 +49,13 @@ What works today:
 - Road closures (`traffic/RouteChoice.kt`): a closure only counts when NDW's line lies on the
   carriageway we drive (within 10 m over 80% of it, so not the parallel carriageway ~18 m beside
   it), when it is in force now (NDW's valid and exception periods, e.g. nights only), and
-  overlapping reports of one closure count once. The way around excludes the closed carriageway
-  and every closed carriageway beside it, and asks once more if the answer still hits a closure.
-  Open routes always rank above closed ones, which keep their own driving time and are marked
-  "Road closed on this route"; the way around is labelled "Around the road closure".
+  overlapping reports of one closure count once. The way around (at the start of a trip, in the
+  route planner and in the faster-route check) excludes the closed carriageway and every closed
+  carriageway beside it, and keeps asking until the answer is open: more points for closures the
+  answer still hits, then small `exclude_polygons` boxes on every closed line (for a server that
+  ignores or refuses the points), at most 4 requests. It asks for 2 alternatives too. With an open
+  way, closed routes are not offered or driven at all; only when nothing open comes back are they
+  shown, marked "Road closed on this route" and never "Fastest".
 - Routing over several Valhalla servers (`routing/FailoverRouting.kt`): your own server or Stadia
   Maps first, a slow one overtaken after 2.5 s, a dead one skipped for a minute, the free FOSSGIS
   server always last.
