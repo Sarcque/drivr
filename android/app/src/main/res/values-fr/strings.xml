@@ -397,7 +397,6 @@
     <string name="voice_where_to">Où aller ?</string>
     <string name="voice_say_place">Dites une adresse ou un lieu</string>
     <string name="voice_r_where_to">Où voulez-vous aller ?</string>
-    <string name="voice_r_not_heard">Je n\'ai pas compris. Dites « Hé Drivr, aller à » pour réessayer.</string>
     <string name="voice_r_list_route">%1$s : %2$d sur votre trajet</string>
     <string name="voice_r_list_nearby">%1$s : %2$d à proximité</string>
     <string name="voice_r_item_route">%1$d, %2$s, dans %3$s, %4$s de détour.</string>
@@ -485,4 +484,18 @@
     <string name="offline_err_connection">pas de connexion au serveur de cartes</string>
     <string name="offline_err_server">erreur du serveur de cartes %1$s</string>
     <string name="offline_err_not_found">des fichiers de carte manquent sur le serveur</string>
+    <string name="voice_dict_preparing">Préparation du micro…</string>
+    <string name="voice_dict_retry_silence">Rien entendu. J\'écoute encore une fois…</string>
+    <string name="voice_dict_retry_mic">Le micro était occupé. Nouvel essai…</string>
+    <string name="voice_dict_retry_engine">J\'essaie un autre moteur vocal…</string>
+    <string name="voice_dict_perm">Drivr n\'a pas l\'autorisation d\'utiliser le micro. Autorisez-la dans les réglages du téléphone.</string>
+    <string name="voice_dict_busy">Le micro est utilisé par une autre application.</string>
+    <string name="voice_dict_language">Ce téléphone n\'a pas de reconnaissance vocale pour cette langue.</string>
+    <string name="voice_dict_network">La reconnaissance vocale a besoin d\'internet et n\'a pas pu se connecter.</string>
+    <string name="voice_dict_silence">Je n\'ai rien entendu.</string>
+    <string name="voice_dict_nomatch">Je n\'ai pas compris ce que vous avez dit.</string>
+    <string name="voice_dict_other">La reconnaissance vocale a échoué.</string>
+    <string name="voice_dict_code">erreur %1$d</string>
+    <string name="voice_dict_with_tech">%1$s (%2$s)</string>
+    <string name="voice_dict_try_again">Dites « aller à » pour réessayer</string>
 </resources>

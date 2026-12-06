@@ -1304,6 +1304,8 @@ class DrivrViewModel(
   private var voiceList: VoiceList? = null
   private var readOutJob: Job? = null
   private var dictation: app.drivr.voice.Dictation? = null
+  /** "Navigate to …" is taking a free answer: the wake-word recogniser must not grab the microphone. */
+  private var dictating = false
   private val _voice = MutableStateFlow<app.drivr.voice.VoiceUi>(app.drivr.voice.VoiceUi.Off)
   /** The voice card on the map: mic chip, "Listening…", the answer. */
   val voice: StateFlow<app.drivr.voice.VoiceUi> = _voice.asStateFlow()
@@ -1361,6 +1363,7 @@ class DrivrViewModel(
   }
 
   private fun updateListening() {
+    if (dictating) return // restarted when the dictation ends
     val on =
         settingsStore.state.value.voiceCommands && micAllowed && appOnScreen &&
             voiceEngine.state.value == app.drivr.voice.ModelState.Ready && _voiceProblem.value != "unsupported"
@@ -1392,7 +1395,7 @@ class DrivrViewModel(
   }
 
   fun dismissVoice() {
-    assistant.dismiss()
+    if (dictating) cancelDictation() else assistant.dismiss()
     publishVoice()
   }
 
@@ -1590,10 +1593,8 @@ class DrivrViewModel(
           }
       app.drivr.voice.VoiceCommand.CANCEL -> {
         // "Never mind" while choosing: close the list that voice opened.
-        if (voiceList != null || dictation != null) {
-          dictation?.cancel()
-          closePlaces()
-        }
+        if (dictating) cancelDictation()
+        if (voiceList != null) closePlaces()
         app.drivr.voice.VoiceReply("")
       }
       // Handled by the assistant itself.
@@ -1747,27 +1748,65 @@ class DrivrViewModel(
 
   private fun startDictation() {
     voiceEngine.stop()
+    dictating = true
     assistant.startDictation()
-    app.drivr.voice.Earcon.wake()
     publishVoice()
     val d = dictation ?: app.drivr.voice.Dictation(AppModule.context, voiceEngine).also { dictation = it }
     d.listen(
         L10n.locale.toLanguageTag(),
-        onPartial = {
-          assistant.onDictationPartial(it)
-          publishVoice()
-        },
-        onDone = { text ->
-          Log.i(TAG, "Dictation (${d.lastSource}): ${text ?: "nothing"}")
-          dictation = null
-          val reply =
-              if (text == null) answer(L10n.s(R.string.voice_r_not_heard), ok = false)
-              else searchSpoken(text)
-          assistant.endDictation(reply)
-          updateListening()
-          publishVoice()
+        object : app.drivr.voice.DictationFlow.Listener {
+          override fun onPreparing(why: app.drivr.voice.DictationFlow.Retry) {
+            assistant.dictationPreparing(app.drivr.voice.DictationText.note(why))
+            publishVoice()
+          }
+
+          override fun onListening() {
+            // The beep comes when the engine really listens, so a driver who hears it can talk.
+            app.drivr.voice.Earcon.wake()
+            assistant.dictationReady()
+            publishVoice()
+          }
+
+          override fun onPartial(text: String) {
+            assistant.onDictationPartial(text)
+            publishVoice()
+          }
+
+          override fun onDone(outcome: app.drivr.voice.DictationOutcome) {
+            dictating = false
+            dictation = null
+            val reply =
+                when (outcome) {
+                  is app.drivr.voice.DictationOutcome.Text -> {
+                    Log.i(TAG, "Dictation heard: ${outcome.text}")
+                    searchSpoken(outcome.text)
+                  }
+                  is app.drivr.voice.DictationOutcome.Failed -> {
+                    Log.w(TAG, "Dictation failed: ${outcome.source} ${outcome.error} (engines: ${d.engines})")
+                    dictationFailed(outcome)
+                  }
+                }
+            assistant.endDictation(reply)
+            updateListening()
+            publishVoice()
+          }
         },
     )
+  }
+
+  /** Says the short reason, shows it with the engine and code, and lets "navigate to" be said again. */
+  private fun dictationFailed(f: app.drivr.voice.DictationOutcome.Failed): app.drivr.voice.VoiceReply =
+      answer(
+          app.drivr.voice.DictationText.shown(f), ok = false, asks = true,
+          spoken = app.drivr.voice.DictationText.reason(f.error),
+          hint = L10n.s(R.string.voice_dict_try_again))
+
+  private fun cancelDictation() {
+    dictation?.cancel()
+    dictation = null
+    dictating = false
+    assistant.endDictation(null)
+    updateListening()
   }
 
   /** A spoken place name: search it like typed text, then read the results out to pick from. */
