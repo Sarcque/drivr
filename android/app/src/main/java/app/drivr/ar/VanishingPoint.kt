@@ -30,6 +30,8 @@ fun uprightLuma(
     rowStride: Int,
     rotationDegrees: Int,
     longSide: Int = 256,
+    /** A buffer from an earlier call to fill instead of a new one (no garbage at 5 frames/s). */
+    reuse: FloatArray? = null,
 ): LumaImage {
   val rot = ((rotationDegrees % 360) + 360) % 360
   val upW = if (rot == 90 || rot == 270) height else width
@@ -37,7 +39,7 @@ fun uprightLuma(
   val scale = max(upW, upH).toFloat() / longSide
   val outW = (upW / scale).roundToInt().coerceAtLeast(1)
   val outH = (upH / scale).roundToInt().coerceAtLeast(1)
-  val out = FloatArray(outW * outH)
+  val out = reuse?.takeIf { it.size == outW * outH } ?: FloatArray(outW * outH)
   for (oy in 0 until outH) {
     for (ox in 0 until outW) {
       // Upright pixel -> frame pixel. A 2x2 average keeps sensor noise down when sampling.

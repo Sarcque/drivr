@@ -395,4 +395,14 @@
     <string name="places_your_stops">Vos étapes</string>
     <string name="places_remove_stop">Retirer</string>
     <string name="places_add_named">Ajouter %1$s comme étape</string>
+    <string name="lane_good">Vous êtes sur une bonne voie</string>
+    <string name="settings_ar_lanes">Détection des voies par la caméra</string>
+    <string name="settings_ar_lanes_sub">Repère les lignes au sol pour garder la bande bleue sur votre voie et vous dire exactement de combien de voies vous décaler. Fonctionne sur le téléphone, rien n\'est envoyé. Désactivée, elle économise la batterie</string>
+    <string name="settings_record_frames">Enregistrer aussi les images de la caméra RA</string>
+    <string name="settings_record_frames_sub">Garde avec le trajet deux petites images grises par seconde tant que la RA est ouverte, pour rejouer et améliorer la détection des voies. Environ 60 Mo par 10 minutes</string>
+    <string name="ar_lanes_paused">Détection des voies en pause : téléphone chaud</string>
+    <plurals name="lane_changes_exact">
+        <item quantity="one">%1$d voie</item>
+        <item quantity="other">%1$d voies</item>
+    </plurals>
 </resources>

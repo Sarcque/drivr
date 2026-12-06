@@ -405,6 +405,10 @@ fun NavigationScene(viewModel: DrivrViewModel) {
       ArJunctionView(
           ui = uiState,
           standing = routeStanding,
+          laneDetection = settings.arLaneDetection,
+          lanes =
+              uiState.visualInstruction?.let { (it.subContent?.laneInfo ?: it.primaryContent.laneInfo)?.takeIf { l -> l.isNotEmpty() } }
+                  ?: uiState.currentStepLanes() ?: emptyList(),
           onClose = {
             arManual = false
             arSnoozed = true
