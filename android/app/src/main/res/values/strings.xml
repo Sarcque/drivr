@@ -406,4 +406,44 @@
         <item quantity="one">%1$d lane</item>
         <item quantity="other">%1$d lanes</item>
     </plurals>
+
+    <!-- Place details: open now, photos, reviews, notes; live location -->
+    <string name="open_closes_at">Open · closes %1$s</string>
+    <string name="open_closes_in">Closes in %1$s</string>
+    <string name="open_now">Open now</string>
+    <string name="closed_opens_at">Closed · opens %1$s</string>
+    <string name="closed_opens_tomorrow">Closed · opens tomorrow %1$s</string>
+    <string name="closed_opens_day">Closed · opens %1$s %2$s</string>
+    <string name="closed_now">Closed</string>
+    <string name="arrival_closed">Closed when you get there (%1$s)</string>
+    <string name="arrival_open">Open when you get there (%1$s)</string>
+    <string name="arrival_closes_soon">Closes %1$s after you get there</string>
+    <string name="hours_title">Opening hours</string>
+    <string name="photos_title">Photos</string>
+    <string name="photo_nearby">Nearby</string>
+    <string name="photo_street">Street view</string>
+    <string name="photo_yours">Yours</string>
+    <string name="photos_none">No open photos of this place yet</string>
+    <string name="place_info_failed">Photos and reviews couldn\'t be loaded</string>
+    <string name="reviews_title">Reviews</string>
+    <string name="reviews_none">No open reviews yet (Mangrove)</string>
+    <string name="reviews_source">Open reviews from Mangrove (CC BY 4.0)</string>
+    <string name="my_notes_title">Your notes</string>
+    <string name="my_notes_private">Only on this phone</string>
+    <string name="my_note_hint">Add a note: good coffee, clean toilets …</string>
+    <string name="my_add_photo">Add photo</string>
+    <string name="my_stars_desc">%1$d stars</string>
+    <string name="photo_delete">Remove photo</string>
+    <string name="live_share_message">Follow my drive live:</string>
+    <string name="menu_share_live">Share live location</string>
+    <string name="menu_stop_live">Stop sharing location</string>
+    <string name="live_sharing">Sharing live location</string>
+    <string name="live_sharing_paused">Relay busy, retrying</string>
+    <string name="live_send_link">Send link</string>
+    <string name="live_stop">Stop</string>
+    <string name="settings_live_share">Live location</string>
+    <string name="settings_share_name">Your name for followers</string>
+    <string name="settings_share_name_sub">Shown on the page people follow you on</string>
+    <string name="settings_share_relay">Relay server (ntfy)</string>
+    <string name="settings_share_relay_sub">End-to-end encrypted: the relay sees no positions. Empty = ntfy.sh (free, public)</string>
 </resources>

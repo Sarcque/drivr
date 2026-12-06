@@ -168,6 +168,15 @@ fun NavigationScene(viewModel: DrivrViewModel) {
   var confirmEnd by rememberSaveable { mutableStateOf(false) }
 
   val settings by viewModel.settings.collectAsState()
+  val placeExtras by viewModel.placeExtras.collectAsState()
+  val placeNotes by viewModel.placeNotes.collectAsState()
+  val liveShare by viewModel.liveShare.collectAsState()
+  // The driver's own place photos: Android's photo picker (no storage permission needed).
+  val pickPhoto =
+      androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        val place = viewModel.places.value.selected?.place
+        if (uri != null && place != null) viewModel.addPlacePhoto(place, uri)
+      }
   var showSettings by rememberSaveable { mutableStateOf(false) }
 
   // "Hey Drivr": microphone only while Drivr is on screen, permission asked when switched on.
@@ -199,6 +208,15 @@ fun NavigationScene(viewModel: DrivrViewModel) {
     viewModel.onMicPermission(micAllowed)
     viewModel.onAppOnScreen(true)
     onStopOrDispose { viewModel.onAppOnScreen(false) }
+  }
+  val shareLiveLabel = stringResource(R.string.menu_share_live)
+  fun sendText(text: String, title: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(send, title))
+  }
+  fun shareLive() = sendText(viewModel.startLiveShare(), shareLiveLabel)
+  fun openUrl(url: String) {
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
   }
   val shareLabel = stringResource(R.string.menu_share_eta)
   fun shareEta() {
@@ -445,6 +463,13 @@ fun NavigationScene(viewModel: DrivrViewModel) {
       }
     }
     val status: @Composable (Modifier) -> Unit = { m ->
+      if (liveShare.session != null) {
+        LiveSharePill(
+            liveShare,
+            onSendAgain = { viewModel.liveShareText()?.let { sendText(it, shareLiveLabel) } },
+            onStop = viewModel::stopLiveShare,
+        )
+      }
       VoiceCard(voice, viewModel::dismissVoice)
       RouteStatusCard(routeStatus, viewModel::retryRoute, viewModel::dismissRouteStatus, m)
     }
@@ -500,6 +525,18 @@ fun NavigationScene(viewModel: DrivrViewModel) {
             onBack = { viewModel.selectPlace(null) },
             priceCountry = places.priceCountry,
             modifier = m,
+            open = openInfo(selected.place, java.time.LocalDateTime.now(),
+                travelSecondsTo(selected, uiState.progress?.durationRemaining, uiState.progress?.distanceRemaining, places.exactDetourS)),
+            extras = placeExtras?.takeIf { it.placeId == selected.place.id },
+            note = app.drivr.places.PlaceNote.find(placeNotes, selected.place),
+            ownPhotoFile = { n -> app.drivr.AppModule.placeNotes.photoFile(n).takeIf { it.exists() } },
+            onStars = { viewModel.setPlaceStars(selected.place, it) },
+            onNote = { viewModel.setPlaceNote(selected.place, it) },
+            onAddPhoto = { pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onDeletePhoto = { viewModel.deletePlacePhoto(selected.place, it) },
+            onRetryExtras = viewModel::retryPlaceExtras,
+            onOpenPhoto = { ph -> extrasPage(placeExtras, ph)?.let(::openUrl) },
+            maxScrollHeight = if (landscape) 200.dp else 440.dp,
         )
       } else {
         PlacesSheet(
@@ -513,6 +550,10 @@ fun NavigationScene(viewModel: DrivrViewModel) {
             maxListHeight = if (landscape) 150.dp else 330.dp,
             onAdd = if (navigating) ({ r: app.drivr.places.PlaceResult -> viewModel.addStop(r.place) }) else null,
             onRemoveStop = if (navigating) viewModel::removeStop else null,
+            openFor = { r ->
+              openInfo(r.place, java.time.LocalDateTime.now(),
+                  travelSecondsTo(r, uiState.progress?.durationRemaining, uiState.progress?.distanceRemaining).takeIf { navigating })
+            },
         )
       }
     }
@@ -534,6 +575,8 @@ fun NavigationScene(viewModel: DrivrViewModel) {
         if (navigating) {
           add(stringResource(R.string.menu_turns) to { showTurns = true })
           add(shareLabel to { shareEta() })
+          if (liveShare.session == null) add(shareLiveLabel to { shareLive() })
+          else add(stringResource(R.string.menu_stop_live) to { viewModel.stopLiveShare() })
           if (settings.arEnabled) add(stringResource(R.string.menu_ar) to { arManual = true })
           if (settings.musicWhileDriving) add(stringResource(R.string.menu_music) to { showMusic = !showMusic })
           add(stringResource(R.string.menu_settings) to { showSettings = true })
@@ -795,3 +838,32 @@ private fun askedMicBefore(context: android.content.Context) =
 
 private fun markAskedMic(context: android.content.Context) =
     context.getSharedPreferences("drivr_settings", android.content.Context.MODE_PRIVATE).edit().putBoolean("askedMic", true).apply()
+
+/** The page of a photo (Commons file page, Panoramax viewer) for its full size, author and licence. */
+private fun extrasPage(extras: app.drivr.places.PlaceExtras?, p: StripPhoto): String? =
+    extras?.photos?.firstOrNull { it.thumbUrl == p.url }?.pageUrl
+
+/** "● Sharing live location   Send link   Stop": small, under the instruction while it runs. */
+@Composable
+fun LiveSharePill(state: app.drivr.share.LiveShareState, onSendAgain: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+  Row(
+      modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(Drivr.card)
+          .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    val ok = state.problem == null
+    Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (ok) OpenGreen else ClosingAmber))
+    Spacer(Modifier.width(8.dp))
+    Text(
+        stringResource(if (ok) R.string.live_sharing else R.string.live_sharing_paused),
+        color = Drivr.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Spacer(Modifier.width(10.dp))
+    Text(
+        stringResource(R.string.live_send_link), color = Drivr.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable(onClick = onSendAgain).padding(horizontal = 10.dp, vertical = 8.dp))
+    Text(
+        stringResource(R.string.live_stop), color = Drivr.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(Drivr.cardBand).clickable(onClick = onStop)
+            .padding(horizontal = 14.dp, vertical = 8.dp))
+  }
+}

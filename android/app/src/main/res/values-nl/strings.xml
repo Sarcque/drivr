@@ -405,4 +405,44 @@
         <item quantity="one">%1$d rijstrook</item>
         <item quantity="other">%1$d rijstroken</item>
     </plurals>
+
+    <!-- Place details: open now, photos, reviews, notes; live location -->
+    <string name="open_closes_at">Open · sluit %1$s</string>
+    <string name="open_closes_in">Sluit over %1$s</string>
+    <string name="open_now">Nu open</string>
+    <string name="closed_opens_at">Gesloten · opent %1$s</string>
+    <string name="closed_opens_tomorrow">Gesloten · opent morgen %1$s</string>
+    <string name="closed_opens_day">Gesloten · opent %1$s %2$s</string>
+    <string name="closed_now">Gesloten</string>
+    <string name="arrival_closed">Gesloten als je aankomt (%1$s)</string>
+    <string name="arrival_open">Open als je aankomt (%1$s)</string>
+    <string name="arrival_closes_soon">Sluit %1$s nadat je aankomt</string>
+    <string name="hours_title">Openingstijden</string>
+    <string name="photos_title">Foto\'s</string>
+    <string name="photo_nearby">In de buurt</string>
+    <string name="photo_street">Straatbeeld</string>
+    <string name="photo_yours">Van jou</string>
+    <string name="photos_none">Nog geen open foto\'s van deze plek</string>
+    <string name="place_info_failed">Foto\'s en reviews konden niet geladen worden</string>
+    <string name="reviews_title">Reviews</string>
+    <string name="reviews_none">Nog geen open reviews (Mangrove)</string>
+    <string name="reviews_source">Open reviews van Mangrove (CC BY 4.0)</string>
+    <string name="my_notes_title">Jouw notities</string>
+    <string name="my_notes_private">Alleen op deze telefoon</string>
+    <string name="my_note_hint">Notitie: goede koffie, schone wc\'s …</string>
+    <string name="my_add_photo">Foto toevoegen</string>
+    <string name="my_stars_desc">%1$d sterren</string>
+    <string name="photo_delete">Foto verwijderen</string>
+    <string name="live_share_message">Volg mijn rit live:</string>
+    <string name="menu_share_live">Live locatie delen</string>
+    <string name="menu_stop_live">Stop locatie delen</string>
+    <string name="live_sharing">Live locatie gedeeld</string>
+    <string name="live_sharing_paused">Doorgeefdienst bezet, probeert opnieuw</string>
+    <string name="live_send_link">Link sturen</string>
+    <string name="live_stop">Stop</string>
+    <string name="settings_live_share">Live locatie</string>
+    <string name="settings_share_name">Je naam voor volgers</string>
+    <string name="settings_share_name_sub">Staat op de pagina waarop men je volgt</string>
+    <string name="settings_share_relay">Doorgeefserver (ntfy)</string>
+    <string name="settings_share_relay_sub">End-to-end versleuteld: de server ziet geen posities. Leeg = ntfy.sh (gratis, openbaar)</string>
 </resources>

@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -263,6 +264,8 @@ fun PlacesSheet(
     onAdd: ((PlaceResult) -> Unit)? = null,
     /** While driving: take a stop off the trip. */
     onRemoveStop: ((Place) -> Unit)? = null,
+    /** Open-now state of a result (from OSM opening_hours, ETA-aware); null = no hours known. */
+    openFor: (PlaceResult) -> OpenInfo? = { openInfo(it.place, java.time.LocalDateTime.now(), null) },
 ) {
   Column(
       modifier
@@ -301,6 +304,7 @@ fun PlacesSheet(
             itemsIndexed(state.results, key = { _, r -> r.place.id }) { i, r ->
               PlaceRow(
                   r, onClick = { onSelect(r) },
+                  open = openFor(r),
                   number = if (state.numbered) i + 1 else null,
                   onAdd = if (driving) ({ onAdd(r) }) else null,
               )
@@ -391,6 +395,7 @@ fun PlaceRow(
     modifier: Modifier = Modifier,
     number: Int? = null,
     onAdd: (() -> Unit)? = null,
+    open: OpenInfo? = null,
 ) {
   val p = r.place
   Row(
@@ -408,9 +413,21 @@ fun PlaceRow(
     Spacer(Modifier.width(14.dp))
     Column(Modifier.weight(1f)) {
       Text(p.name, color = Drivr.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      val line = facts(p).take(2) + listOfNotNull(stringResource(R.string.open_24_7).takeIf { p.is24h })
-      if (line.isNotEmpty()) {
-        Text(line.joinToString(" · "), color = Drivr.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      val line = facts(p).take(2) + listOfNotNull(stringResource(R.string.open_24_7).takeIf { p.is24h && open == null })
+      if (line.isNotEmpty() || open != null) {
+        // Open/closed first, in its colour (the arrival warning wins: that's what matters on the way).
+        val status = open?.let { o -> if (o.arrival != null && o.arrivalColor != OpenGreen) o.arrival to o.arrivalColor else o.text to o.color }
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+              if (status != null) {
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = status.second, fontWeight = FontWeight.Medium))
+                append(status.first)
+                pop()
+                if (line.isNotEmpty()) append(" · ")
+              }
+              append(line.joinToString(" · "))
+            },
+            color = Drivr.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
     }
     Spacer(Modifier.width(10.dp))
@@ -551,6 +568,22 @@ fun PlaceDetailCard(
     priceCountry: String? = null,
     /** Not driving: open the route planner to this place (routes first, or start from elsewhere). */
     onRoute: (() -> Unit)? = null,
+    /** Open now / on arrival (see [openInfo]). */
+    open: OpenInfo? = null,
+    /** Photos and reviews from open sources; null = not asked. */
+    extras: app.drivr.places.PlaceExtras? = null,
+    /** The driver's own stars, note and photos. */
+    note: app.drivr.places.PlaceNote? = null,
+    ownPhotoFile: (String) -> java.io.File? = { null },
+    onStars: ((Int) -> Unit)? = null,
+    onNote: ((String) -> Unit)? = null,
+    onAddPhoto: (() -> Unit)? = null,
+    onDeletePhoto: ((String) -> Unit)? = null,
+    onRetryExtras: (() -> Unit)? = null,
+    onOpenPhoto: ((StripPhoto) -> Unit)? = null,
+    maxScrollHeight: Dp = 420.dp,
+    /** Screenshots: pictures by URL or file name, instead of loading them. */
+    photoPreviews: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap(),
 ) {
   val p = result.place
   Column(
@@ -560,6 +593,7 @@ fun PlaceDetailCard(
           .background(Drivr.card)
           .padding(horizontal = 20.dp, vertical = 18.dp)
   ) {
+   Column(Modifier.heightIn(max = maxScrollHeight).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       PlaceIcon(p.category, size = 40.dp)
       Spacer(Modifier.width(14.dp))
@@ -571,11 +605,16 @@ fun PlaceDetailCard(
       CloseButton(onBack)
     }
 
+    if (open != null) {
+      Spacer(Modifier.height(10.dp))
+      OpenStatusLine(open)
+    }
     val chips = buildList {
       addAll(p.fuels)
       addAll(p.sockets)
       p.cuisine?.let { add(it) }
-      if (p.is24h) add(stringResource(R.string.open_24_7)) else p.openingHours?.let { add(it) }
+      // The raw tag only when it couldn't be read; otherwise the status line says it better.
+      if (open == null) { if (p.is24h) add(stringResource(R.string.open_24_7)) else p.openingHours?.let { add(it) } }
       if (p.hasShop) add(stringResource(R.string.places_shop))
       if (p.hasToilets) add(stringResource(R.string.places_toilets))
     }.take(6)
@@ -596,6 +635,38 @@ fun PlaceDetailCard(
         PriceCoverageNote()
       }
     }
+
+    // Photos: own first, then open ones (Wikimedia, Panoramax street view).
+    val photos = stripPhotos(extras, note, ownPhotoFile)
+    val loadingPhotos = extras != null && extras.photos == null
+    if (photos.isNotEmpty() || loadingPhotos) {
+      Spacer(Modifier.height(14.dp))
+      PhotoStrip(photos, loadingPhotos, previews = photoPreviews, onDeleteOwn = if (navigating) null else onDeletePhoto, onOpen = onOpenPhoto)
+    } else if (extras != null && !navigating) {
+      Spacer(Modifier.height(10.dp))
+      Text(
+          stringResource(if (extras.photosFailed) R.string.place_info_failed else R.string.photos_none),
+          color = Drivr.inactive, fontSize = 12.sp,
+          modifier = if (extras.photosFailed && onRetryExtras != null) Modifier.clickable(onClick = onRetryExtras) else Modifier)
+    }
+    // Reviews and notes only when not driving: reading and typing are for the parking spot.
+    if (!navigating) {
+      if (extras?.reviews != null && !extras.reviewsFailed) {
+        Spacer(Modifier.height(14.dp))
+        ReviewsSection(extras)
+      }
+      if (onStars != null && onNote != null && onAddPhoto != null) {
+        Spacer(Modifier.height(14.dp))
+        MyNotesSection(note, onStars, onNote, onAddPhoto)
+      }
+    } else if (note != null && (note.stars > 0 || note.text.isNotBlank())) {
+      Spacer(Modifier.height(10.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        if (note.stars > 0) Stars(note.stars)
+        if (note.text.isNotBlank()) Text("  " + note.text, color = Drivr.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+    }
+   }
 
     Spacer(Modifier.height(16.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
