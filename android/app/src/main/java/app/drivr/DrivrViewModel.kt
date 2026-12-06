@@ -20,6 +20,7 @@ import app.drivr.places.PlaceCategory
 import app.drivr.places.PlaceResult
 import app.drivr.places.PlacesUpdate
 import app.drivr.places.PlacesRepository
+import app.drivr.places.RouteCorridor
 import app.drivr.ui.remainingGeometry
 import kotlinx.coroutines.Job
 import androidx.lifecycle.viewModelScope
@@ -94,8 +95,22 @@ data class PlacesState(
     val exactDetourS: Double? = null,
     /** Country with an official fuel price feed here, or null (no open prices, e.g. NL). */
     val priceCountry: String? = null,
-    /** Stops added to the current trip, in order. */
+    /** Stops added to the current trip and not reached yet, in driving order. */
     val stops: List<Place> = emptyList(),
+    /** Number the results (1, 2, 3 …) so they can be picked by voice ("the second one"). */
+    val numbered: Boolean = false,
+)
+
+/** A list Drivr read out and is waiting for a pick from. */
+data class VoiceList(
+    /** STOP: results are stops to add on the way. DESTINATION: places to drive to. */
+    val forStop: Boolean,
+    /** "Fuel", or what was said ("Albert Heijn Baarn"). */
+    val label: String,
+    /** First result of the page read out last (0-based). */
+    val from: Int = 0,
+    /** The place picked and offered ("Add it as a stop?"), waiting for yes / no. */
+    val offered: PlaceResult? = null,
 )
 
 /** Where a planned route starts: the phone's own location, or a place the driver picked. */
@@ -715,11 +730,14 @@ class DrivrViewModel(
   }
 
   fun openPlaces() {
-    _places.value = _places.value.copy(open = true, alongRoute = super.navigationUiState.value.isNavigating())
+    val driving = super.navigationUiState.value.isNavigating()
+    _places.value = _places.value.copy(open = true, alongRoute = driving, numbered = driving, stops = remainingStops())
   }
 
   fun closePlaces() {
     placesJob?.cancel()
+    voiceList = null
+    readOutJob?.cancel()
     _places.value = PlacesState(stops = _places.value.stops)
   }
 
@@ -836,14 +854,48 @@ class DrivrViewModel(
     }
   }
 
-  /** Add a stop before the destination and re-route; the trip carries on afterwards. */
+  /**
+   * Add a stop before the destination and re-route; the trip carries on afterwards. Stops already
+   * reached are dropped, and the new one goes in driving order (a stop 5 km ahead comes before
+   * one 30 km ahead, whichever was added first).
+   */
   fun addStop(place: Place) {
     val dest = destination ?: return driveTo(place)
     val from = super.navigationUiState.value.location ?: return
-    val stops = _places.value.stops + place
+    val stops = orderAlongRoute(remainingStops().filter { it.id != place.id } + place)
     closePlaces()
     lastRequest = { navigate(from, dest.coordinate, destinationName, simulate = simulating, stops = stops) }
     navigate(from, dest.coordinate, destinationName, simulate = simulating, stops = stops)
+  }
+
+  /** Drop a stop from the trip (one big tap in the stops list, or "skip the stop"). */
+  fun removeStop(place: Place) {
+    val dest = destination ?: return
+    val from = super.navigationUiState.value.location ?: return
+    val stops = remainingStops().filter { it.id != place.id }
+    _places.value = _places.value.copy(stops = stops)
+    lastRequest = { navigate(from, dest.coordinate, destinationName, simulate = simulating, stops = stops) }
+    navigate(from, dest.coordinate, destinationName, simulate = simulating, stops = stops)
+  }
+
+  /**
+   * The trip's stops that are still ahead. Ferrostar drops a waypoint from the trip once it is
+   * reached; a stop counts as reached when no remaining waypoint is within 150 m of it.
+   */
+  private fun remainingStops(): List<Place> {
+    val stops = _places.value.stops
+    val remaining =
+        (core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating)?.remainingWaypoints ?: return stops
+    return stops.filter { s ->
+      remaining.any { w -> RouteCorridor.distanceM(LatLng(s.lat, s.lon), LatLng(w.coordinate.lat, w.coordinate.lng)) < 150 }
+    }
+  }
+
+  private fun orderAlongRoute(stops: List<Place>): List<Place> {
+    val route = routeAhead() ?: return stops
+    if (route.size < 2) return stops
+    val corridor = RouteCorridor(route)
+    return stops.sortedBy { corridor.position(LatLng(it.lat, it.lon)).alongM }
   }
 
   private fun Place.waypoint() =
@@ -1126,8 +1178,16 @@ class DrivrViewModel(
 
   private val voiceEngine by lazy { AppModule.voice }
   private val assistant by lazy {
-    app.drivr.voice.VoiceAssistant(app.drivr.voice.CommandGrammar.forLanguage(L10n.locale.language), ::runVoiceCommand)
+    app.drivr.voice.VoiceAssistant(
+        app.drivr.voice.CommandGrammar.forLanguage(L10n.locale.language),
+        ::runVoiceCommand,
+        isSpeaking = AppModule::drivrIsSpeaking,
+    )
   }
+  /** The list Drivr read out and waits for a pick from ("the second one"), or null. */
+  private var voiceList: VoiceList? = null
+  private var readOutJob: Job? = null
+  private var dictation: app.drivr.voice.Dictation? = null
   private val _voice = MutableStateFlow<app.drivr.voice.VoiceUi>(app.drivr.voice.VoiceUi.Off)
   /** The voice card on the map: mic chip, "Listening…", the answer. */
   val voice: StateFlow<app.drivr.voice.VoiceUi> = _voice.asStateFlow()
@@ -1240,13 +1300,22 @@ class DrivrViewModel(
         }
   }
 
-  /** Says [reply] (when the voice is on) and hands it to the card. */
-  private fun answer(text: String, ok: Boolean = true, asks: Boolean = false): app.drivr.voice.VoiceReply {
-    speak(text)
-    return app.drivr.voice.VoiceReply(text, ok, asks)
+  /**
+   * Says [spoken] (or [text]) when the voice is on, and hands [text] to the card. A list is read
+   * out in full but the card keeps one short line: the numbered list is on screen anyway.
+   */
+  private fun answer(
+      text: String,
+      ok: Boolean = true,
+      asks: Boolean = false,
+      spoken: String = text,
+      hint: String? = null,
+  ): app.drivr.voice.VoiceReply {
+    speak(spoken)
+    return app.drivr.voice.VoiceReply(text, ok, asks, hint)
   }
 
-  private fun runVoiceCommand(command: app.drivr.voice.VoiceCommand): app.drivr.voice.VoiceReply {
+  private fun runVoiceCommand(command: app.drivr.voice.VoiceCommand, pick: Int?): app.drivr.voice.VoiceReply {
     val ui = super.navigationUiState.value
     val driving = ui.isNavigating()
     val notDriving = { answer(L10n.s(R.string.voice_r_not_driving), ok = false) }
@@ -1293,6 +1362,30 @@ class DrivrViewModel(
       app.drivr.voice.VoiceCommand.FIND_FUEL -> findNearby(PlaceCategory.FUEL)
       app.drivr.voice.VoiceCommand.FIND_CHARGING -> findNearby(PlaceCategory.CHARGING)
       app.drivr.voice.VoiceCommand.FIND_PARKING -> findNearby(PlaceCategory.PARKING)
+      app.drivr.voice.VoiceCommand.FIND_FOOD -> findNearby(PlaceCategory.FOOD)
+      app.drivr.voice.VoiceCommand.FIND_COFFEE -> findNearby(PlaceCategory.COFFEE)
+      app.drivr.voice.VoiceCommand.FIND_REST -> findNearby(PlaceCategory.REST)
+      app.drivr.voice.VoiceCommand.ADD_A_STOP -> {
+        closePlanner()
+        openPlaces()
+        answer(L10n.s(R.string.voice_r_which_stop), asks = true, hint = L10n.s(R.string.voice_hint_which_stop))
+      }
+      app.drivr.voice.VoiceCommand.PICK -> pickResult(pick)
+      app.drivr.voice.VoiceCommand.ADD_STOP -> takeResult(pick, asStop = true)
+      app.drivr.voice.VoiceCommand.DRIVE_THERE -> takeResult(pick, asStop = false)
+      app.drivr.voice.VoiceCommand.MORE -> readMore()
+      app.drivr.voice.VoiceCommand.SKIP_STOP -> {
+        val next = remainingStops().firstOrNull()
+        when {
+          !driving -> notDriving()
+          next == null -> answer(L10n.s(R.string.voice_r_no_stops), ok = false)
+          else -> {
+            removeStop(next)
+            answer(L10n.s(R.string.voice_r_stop_skipped, next.name))
+          }
+        }
+      }
+      app.drivr.voice.VoiceCommand.DESTINATION -> askDestination()
       app.drivr.voice.VoiceCommand.SHARE_ETA -> {
         if (!driving) notDriving()
         else {
@@ -1342,6 +1435,7 @@ class DrivrViewModel(
       }
       app.drivr.voice.VoiceCommand.YES ->
           when {
+            voiceList?.offered != null -> takeResult(null, asStop = voiceList!!.forStop && driving)
             endTripAsked && driving -> {
               endTripAsked = false
               _voiceEvents.tryEmit(VoiceEvent.CloseEndTrip)
@@ -1360,6 +1454,13 @@ class DrivrViewModel(
           }
       app.drivr.voice.VoiceCommand.NO ->
           when {
+            voiceList?.offered != null -> {
+              val list = voiceList!!
+              voiceList = list.copy(offered = null)
+              selectPlace(null)
+              answer(L10n.s(R.string.voice_r_which_then), asks = true,
+                  hint = app.drivr.voice.ResultReadout.hint(_places.value.results.size, list.from))
+            }
             endTripAsked -> {
               endTripAsked = false
               _voiceEvents.tryEmit(VoiceEvent.CloseEndTrip)
@@ -1371,8 +1472,16 @@ class DrivrViewModel(
             }
             else -> answer(L10n.s(R.string.voice_r_nothing_to_answer), ok = false)
           }
+      app.drivr.voice.VoiceCommand.CANCEL -> {
+        // "Never mind" while choosing: close the list that voice opened.
+        if (voiceList != null || dictation != null) {
+          dictation?.cancel()
+          closePlaces()
+        }
+        app.drivr.voice.VoiceReply("")
+      }
       // Handled by the assistant itself.
-      app.drivr.voice.VoiceCommand.CANCEL, app.drivr.voice.VoiceCommand.HELP -> app.drivr.voice.VoiceReply("")
+      app.drivr.voice.VoiceCommand.HELP -> app.drivr.voice.VoiceReply("")
     }
   }
 
@@ -1383,7 +1492,175 @@ class DrivrViewModel(
     closePlanner()
     openPlaces()
     searchCategory(category)
+    val driving = super.navigationUiState.value.isNavigating()
+    readOutWhenReady(VoiceList(forStop = driving, label = category.label))
     return answer(L10n.s(R.string.voice_r_searching, category.label.lowercase(L10n.locale)))
+  }
+
+  /**
+   * Waits for the search to settle (the places along the route take a few seconds), then reads the
+   * first three out and listens for a pick. Reads what there is after 12 s rather than keep the
+   * driver waiting for the last mirror.
+   */
+  private fun readOutWhenReady(list: VoiceList) {
+    readOutJob?.cancel()
+    voiceList = list
+    _places.value = _places.value.copy(numbered = true)
+    readOutJob =
+        viewModelScope.launch {
+          val started = System.currentTimeMillis()
+          kotlinx.coroutines.delay(400)
+          while (true) {
+            val p = _places.value
+            val settled = !p.loading && !p.refining
+            if (settled || (System.currentTimeMillis() - started > 12_000 && !p.loading)) break
+            if (System.currentTimeMillis() - started > 20_000) break
+            kotlinx.coroutines.delay(250)
+          }
+          // Let "Looking for fuel" finish before the list starts.
+          while (AppModule.drivrIsSpeaking()) kotlinx.coroutines.delay(150)
+          if (voiceList !== list || !_places.value.open) return@launch
+          val p = _places.value
+          val reply =
+              when {
+                p.error != null -> answer(p.error, ok = false)
+                p.results.isEmpty() -> {
+                  voiceList = null
+                  answer(L10n.s(R.string.voice_r_list_none, list.label.lowercase(L10n.locale)), ok = false)
+                }
+                else -> readPage(list, 0)
+              }
+          assistant.show(reply)
+          publishVoice()
+        }
+  }
+
+  private fun readPage(list: VoiceList, from: Int): app.drivr.voice.VoiceReply {
+    val p = _places.value
+    voiceList = list.copy(from = from, offered = null)
+    val onRoute = p.alongRoute && list.forStop
+    val spoken = app.drivr.voice.ResultReadout.spoken(p.results, from, list.label, onRoute)
+        ?: return answer(L10n.s(R.string.voice_r_list_end), ok = false, asks = true,
+            hint = app.drivr.voice.ResultReadout.hint(p.results.size, 0))
+    val title = app.drivr.voice.ResultReadout.title(p.results, list.label, onRoute)
+    return answer(title, asks = true, spoken = spoken, hint = app.drivr.voice.ResultReadout.hint(p.results.size, from))
+  }
+
+  private fun readMore(): app.drivr.voice.VoiceReply {
+    val list = voiceList ?: return answer(L10n.s(R.string.voice_r_nothing_to_answer), ok = false)
+    if (list.offered != null) selectPlace(null)
+    return readPage(list, list.from + app.drivr.voice.ResultReadout.PAGE)
+  }
+
+  /** The result the driver means: the number said, else the one offered or open, else the only one. */
+  private fun resultFor(pick: Int?): PlaceResult? {
+    val results = _places.value.results
+    return when {
+      pick != null -> results.getOrNull(pick - 1)
+      voiceList?.offered != null -> voiceList?.offered
+      _places.value.selected != null -> _places.value.selected
+      results.size == 1 -> results.first()
+      else -> null
+    }
+  }
+
+  private fun noSuchResult(pick: Int?): app.drivr.voice.VoiceReply {
+    val total = _places.value.results.size
+    val text =
+        if (pick != null && total > 0) L10n.s(R.string.voice_r_no_such, pick, total)
+        else L10n.s(R.string.voice_r_which_then)
+    return answer(text, ok = false, asks = total > 0, hint = app.drivr.voice.ResultReadout.hint(total, voiceList?.from ?: 0))
+  }
+
+  /** "The second one": opens it, gets the exact extra time, and asks "Add it as a stop?". */
+  private fun pickResult(pick: Int?): app.drivr.voice.VoiceReply {
+    val list = voiceList ?: if (_places.value.open && _places.value.results.isNotEmpty()) {
+      VoiceList(forStop = super.navigationUiState.value.isNavigating(), label = "")
+    } else return answer(L10n.s(R.string.voice_r_nothing_to_answer), ok = false)
+    val r = resultFor(pick)?.takeIf { pick != null } ?: return noSuchResult(pick)
+    voiceList = list.copy(offered = r)
+    selectPlace(r)
+    val forStop = list.forStop && super.navigationUiState.value.isNavigating()
+    // The exact detour comes from the routing server in a second or two: say it when it's there.
+    readOutJob?.cancel()
+    readOutJob =
+        viewModelScope.launch {
+          val until = System.currentTimeMillis() + 3_500
+          while (forStop && _places.value.exactDetourS == null && System.currentTimeMillis() < until) kotlinx.coroutines.delay(150)
+          if (voiceList?.offered?.place?.id != r.place.id) return@launch
+          val text = app.drivr.voice.ResultReadout.offer(r, _places.value.exactDetourS, forStop)
+          assistant.show(
+              answer(text, asks = true,
+                  hint = L10n.s(if (forStop) R.string.voice_hint_offer_stop else R.string.voice_hint_offer_drive)))
+          publishVoice()
+        }
+    return app.drivr.voice.VoiceReply(r.place.name)
+  }
+
+  /** "Add it" / "add the second one" (as a stop) or "drive there" (as the new destination). */
+  private fun takeResult(pick: Int?, asStop: Boolean): app.drivr.voice.VoiceReply {
+    val r = resultFor(pick) ?: return noSuchResult(pick)
+    readOutJob?.cancel()
+    voiceList = null
+    val driving = super.navigationUiState.value.isNavigating()
+    return if (asStop && driving) {
+      addStop(r.place)
+      answer(L10n.s(R.string.voice_r_stop_added, r.place.name))
+    } else {
+      driveTo(r.place)
+      answer(L10n.s(R.string.voice_r_driving_to, r.place.name))
+    }
+  }
+
+  /**
+   * "Navigate to …": asks where, then listens to one free answer (any address or place) with a
+   * dictation engine, searches it and reads out the first results to pick from.
+   */
+  private fun askDestination(): app.drivr.voice.VoiceReply {
+    readOutJob?.cancel()
+    val reply = answer(L10n.s(R.string.voice_r_where_to))
+    readOutJob =
+        viewModelScope.launch {
+          // Don't let the dictation hear "Where to?".
+          kotlinx.coroutines.delay(300)
+          while (AppModule.drivrIsSpeaking()) kotlinx.coroutines.delay(100)
+          startDictation()
+        }
+    return reply
+  }
+
+  private fun startDictation() {
+    voiceEngine.stop()
+    assistant.startDictation()
+    app.drivr.voice.Earcon.wake()
+    publishVoice()
+    val d = dictation ?: app.drivr.voice.Dictation(AppModule.context, voiceEngine).also { dictation = it }
+    d.listen(
+        L10n.locale.toLanguageTag(),
+        onPartial = {
+          assistant.onDictationPartial(it)
+          publishVoice()
+        },
+        onDone = { text ->
+          Log.i(TAG, "Dictation (${d.lastSource}): ${text ?: "nothing"}")
+          dictation = null
+          val reply =
+              if (text == null) answer(L10n.s(R.string.voice_r_not_heard), ok = false)
+              else searchSpoken(text)
+          assistant.endDictation(reply)
+          updateListening()
+          publishVoice()
+        },
+    )
+  }
+
+  /** A spoken place name: search it like typed text, then read the results out to pick from. */
+  private fun searchSpoken(text: String): app.drivr.voice.VoiceReply {
+    closePlanner()
+    openPlaces()
+    searchText(text)
+    readOutWhenReady(VoiceList(forStop = false, label = text))
+    return answer(L10n.s(R.string.voice_r_searching, text))
   }
 
   /** "Avoid tolls" while driving: the same trip again from here, with the new preferences. */
@@ -1417,6 +1694,7 @@ class DrivrViewModel(
   override fun onCleared() {
     super.onCleared()
     voiceEngine.stop()
+    dictation?.cancel()
     AppModule.stopNavigation = null
     AppModule.destinationLabel = null
   }

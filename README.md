@@ -109,6 +109,24 @@ What works today:
   motorways (reroutes while driving), faster route, home, work, fuel / charging / parking nearby,
   share arrival time, end trip (asks first; answer yes/no by voice), arrival time, next turn,
   traffic ahead, yes/no for the faster-route and route-choice cards, “what can I say”.
+- Stops on the way, handsfree (`voice/ResultReadout.kt`): “Hey Drivr, fuel / charging / food / coffee /
+  parking / rest area” (or “add a stop”, which asks which kind) searches along the route and then
+  *reads the first three out*, numbered like the list and the map pins: “1, Shell, in 12 km, 2 min
+  extra …”. Answer without the wake phrase: “the second one” opens it with the exact extra time
+  and asks “Add it as a stop?” (yes / no / drive there), “add the third one” adds at once, “more”
+  reads the next three, “never mind” closes the list. The answer window only starts once Drivr has
+  finished talking. “Skip the stop” drops the next stop.
+- “Hey Drivr, navigate to”: Drivr asks “Where to?” and listens to one free answer (any address or
+  place name), searches it and reads the results out to pick from the same way. Drivr's own
+  recogniser only knows its phrases, so this one answer goes to a dictation engine
+  (`voice/Dictation.kt`): the phone's on-device recogniser when it has one (Android 12+, audio stays
+  on the phone), otherwise the phone's default recogniser asked to prefer offline (on some phones
+  that sends this one answer to Google), and without any recogniser Vosk's own model without the
+  phrase list.
+- Adding a stop by touch while driving: the search button opens six big tiles (fuel, charging,
+  food, coffee, parking, rest), every result has its number and a big + that adds it in one tap,
+  and the trip's stops are listed with a big Remove. Stops already reached are no longer routed
+  back to when another stop is added, and a new stop goes in driving order.
 - Location from Android's own LocationManager (no Google Play Services).
 - Live traffic (Netherlands): accidents, jams, broken-down vehicles and closures from NDW, refreshed
   every 3 minutes. Shown on the map (jams turn the route red), a "Traffic jam in 4.2 km" card for
