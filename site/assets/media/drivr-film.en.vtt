@@ -1,37 +1,41 @@
 WEBVTT
 
 1
-00:00:01.100 --> 00:00:13.942
-This is Drivr. Navigation that shows the road the way it really is. Today we're driving from Lijsterlaan in Apeldoorn, to Nachtegaallaan in Baarn. Fifty-seven kilometres, about forty-five minutes.
+00:00:00.000 --> 00:00:04.000
+Utrecht to Amsterdam: 40 km on a real Valhalla route, drawn with Drivr’s own map style.
 
 2
-00:00:14.599 --> 00:00:21.768
-Every street and every building you see is built from OpenStreetMap. So the map you follow looks like the street you're actually on.
+00:00:04.000 --> 00:00:13.000
+Leaving the Jaarbeurs. Every building and street comes from OpenStreetMap.
 
 3
-00:00:23.100 --> 00:00:30.673
-At exit twenty we join the A1. Drivr reads the real lane data, and the blue carpet shows exactly where to merge.
+00:00:13.000 --> 00:00:23.000
+Seven lanes, and the exit is on the right. Drivr starts early: move right now, up to 5 lanes.
 
 4
-00:00:32.100 --> 00:00:39.524
-Live traffic keeps watch further ahead. Slow traffic near Stroe? You see the delay, and the jam is marked right on your lane.
+00:00:23.000 --> 00:00:35.000
+The A2 splits. The left two lanes go to Amsterdam, and the fork is painted on the map.
 
 5
-00:00:41.100 --> 00:00:52.726
-Knooppunt Hoevelaken. Four lanes, two directions. The right two lanes peel off to the A28, so Drivr lights up the left two, and the junction view shows the split before you reach it.
+00:00:35.000 --> 00:00:41.000
+Further out the camera zooms out with your speed, so you always see 10+ seconds ahead.
 
 6
-00:00:54.600 --> 00:01:01.896
-On the phone, the same guidance works in augmented reality. Exit eleven, Baarn. Keep right, and follow the arrows.
+00:00:41.000 --> 00:00:51.000
+A jam ahead near Vinkeveen: the warning, the delay in your arrival time, then the countdown.
 
 7
-00:01:03.600 --> 00:01:08.463
-In town, roundabouts are counted for you. Second exit, onto the Bisschopsweg.
+00:00:51.000 --> 00:01:01.000
+Turn on AR and the route lies on the camera image as a blue carpet, with boards at the turn.
 
 8
-00:01:11.599 --> 00:01:14.714
-And that's it. You've arrived at Nachtegaallaan, in Baarn.
+00:01:01.000 --> 00:01:13.000
+Coming into Amsterdam: the right lane for President Kennedylaan, and the turn painted on the road.
 
 9
-00:01:18.900 --> 00:01:21.161
-Drivr. See the road, before you drive it.
+00:01:13.000 --> 00:01:25.000
+Along the Singelgracht, the last turns to the Rijksmuseum.
+
+10
+00:01:25.000 --> 00:01:28.000
+Drivr. Free and open, built on OpenStreetMap.

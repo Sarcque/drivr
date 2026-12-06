@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+@font-face{font-family:Roboto;font-weight:400;src:url(fonts/roboto-latin-400-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:500;src:url(fonts/roboto-latin-500-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:600;src:url(fonts/roboto-latin-600-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:700;src:url(fonts/roboto-latin-700-normal.woff2)}
+html,body{margin:0;padding:0;overflow:hidden;background:#000}
+body{font-family:Roboto,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+#map{position:absolute;inset:0}
+.maplibregl-ctrl-attrib,.maplibregl-ctrl-logo{display:none!important}
+#ui{position:absolute;inset:0;pointer-events:none}
+/* Landscape layout (MapButtons.kt SideOverlay): 12dp safe padding, 380dp side panel, buttons right. */
+.side{position:absolute;left:12px;top:12px;bottom:12px;width:380px;display:flex;flex-direction:column;gap:10px}
+.side .grow{flex:1}
+.card{background:#15181D;border-radius:18px;overflow:hidden}
+.banner{box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.b-top{display:flex;padding:18px 18px 16px 18px}
+.b-icon{width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center}
+.b-icon svg{width:64px;height:64px}
+.b-txt{margin-left:14px;flex:1;min-width:0}
+.b-dist{font-size:38px;font-weight:700;line-height:40px}
+.b-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:21px;font-weight:600;line-height:26px}
+.shield{font-size:15px;font-weight:700;border-radius:5px;padding:0 5px;line-height:19px;border:1.5px solid #fff}
+.shield.A{background:#C8102E;color:#fff}.shield.E{background:#00843D;color:#fff}.shield.N{background:#F6C900;color:#000;border-color:#000}.shield.S{background:#1C4E9C;color:#fff}
+.b-sub{color:#A7AFB9;font-size:16px;line-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lanes{background:#22262D;padding:12px 18px;display:flex;align-items:center}
+.lane-row{display:flex;gap:4px}
+.lane{display:flex;flex-direction:column;align-items:center}
+.lane svg{width:42px;height:40px}
+.lane i{display:block;width:100%;height:4px;border-radius:2px;margin-top:5px}
+.lane.on i{background:#3478F6}
+.advice{margin-left:14px;font-size:15px;font-weight:600;line-height:19px}
+.advice.urgent{color:#FFB020}
+.alert{display:flex;align-items:center;padding:12px 16px}
+.alert .dot{width:28px;height:28px;border-radius:50%;background:#D7262E;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex:none}
+.alert .t1{font-size:16px;font-weight:600;line-height:21px}
+.alert .t2{font-size:14px;color:#A7AFB9;line-height:19px}
+.jam{padding:12px 16px}
+.jam .r1{display:flex;font-size:16px;font-weight:600}
+.jam .r1 b{margin-left:auto;color:#D7262E}
+.jam .bar{position:relative;height:18px;margin-top:10px}
+.jam .bar .tr{position:absolute;left:0;right:0;top:5px;height:8px;border-radius:4px;overflow:hidden;display:flex}
+.jam .bar .knob{position:absolute;top:0;width:12px;height:12px;border-radius:50%;background:#3478F6;border:3px solid #fff}
+.jam .r3{display:flex;margin-top:6px;font-size:13px;color:#A7AFB9}
+.jam .r3 span:last-child{margin-left:auto}
+.trip{display:flex;gap:10px;height:70px}
+.speed{display:flex;align-items:center;padding:10px 12px}
+.limit{width:38px;height:38px;border-radius:50%;background:#fff;border:6px solid #D7262E;color:#000;font-weight:700;display:flex;align-items:center;justify-content:center;margin-right:12px}
+.spd b{display:block;font-size:28px;font-weight:700;line-height:30px}
+.spd small{display:block;font-size:12px;color:#A7AFB9}
+.arr{flex:1;display:flex;align-items:center;padding:10px 16px}
+.arr .k{font-size:11px;letter-spacing:1px;color:#A7AFB9;line-height:13px}
+.arr .t{font-size:28px;font-weight:700;line-height:30px}
+.arr .r{margin-left:14px;font-size:15px}
+.arr .d{font-size:13px;color:#F08A24}
+.btns{position:absolute;right:12px;top:0;bottom:0;width:52px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.btn{width:52px;height:52px;border-radius:50%;background:#15181D;display:flex;align-items:center;justify-content:center}
+.btn svg{width:22px;height:22px}
+.hidden{display:none!important}
+.ptop{position:absolute;left:12px;right:12px;top:12px;display:flex;flex-direction:column;gap:10px}
+.pbot{position:absolute;left:12px;right:12px;bottom:12px}
+.pbtns{position:absolute;right:12px;bottom:94px;width:52px;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="ui"></div>
+<script src="maplibre-gl.js"></script>
+<script src="render.js"></script>
+</body>
+</html>

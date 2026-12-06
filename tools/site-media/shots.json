@@ -1,0 +1,16 @@
+[
+  {"out":"out/hero-a2.mp4","lang":"en","ui":"none","s0":13400,"k":1.5,"dur":10,"crf":25,"posterOut":"out/hero-a2.jpg","posterAt":0.1},
+  {"out":"out/junction.mp4","lang":"en","ui":"none","s0":7295,"k":3,"dur":12,"posterOut":"out/junction.jpg","posterAt":0.6},
+  {"out":"out/junction.en.mp4","lang":"en","ui":"landscape","s0":7295,"k":3,"dur":12,"posterOut":"out/junction.en.jpg","posterAt":0.55},
+  {"out":"out/town.en.mp4","lang":"en","ui":"landscape","s0":100,"k":4,"dur":12,"posterOut":"out/town.en.jpg","posterAt":0.3},
+  {"out":"out/town.nl.mp4","lang":"nl","ui":"landscape","s0":100,"k":4,"dur":12,"posterOut":"out/town.nl.jpg","posterAt":0.3},
+  {"out":"out/traffic.en.mp4","lang":"en","ui":"landscape","s0":20600,"k":6,"dur":10,"jam":{"fromM":21400,"toM":24200,"delayS":420},"posterOut":"out/traffic.en.jpg","posterAt":0.62},
+  {"out":"out/traffic.nl.mp4","lang":"nl","ui":"landscape","s0":20600,"k":6,"dur":10,"jam":{"fromM":21400,"toM":24200,"delayS":420},"posterOut":"out/traffic.nl.jpg","posterAt":0.62},
+  {"out":"out/night.en.mp4","lang":"en","ui":"landscape","night":true,"s0":38995,"k":4,"dur":10,"posterOut":"out/night.en.jpg","posterAt":0.5},
+  {"out":"out/night.nl.mp4","lang":"nl","ui":"landscape","night":true,"s0":38995,"k":4,"dur":10,"posterOut":"out/night.nl.jpg","posterAt":0.5},
+  {"out":"out/film-overview.mp4","lang":"en","ui":"landscape","s0":0,"k":0,"dur":4,"overview":true},
+  {"out":"out/film-ramp.mp4","lang":"en","ui":"landscape","s0":2560,"k":5,"dur":10},
+  {"out":"out/film-a2.mp4","lang":"en","ui":"landscape","s0":11400,"k":25,"dur":6,"ease":4},
+  {"out":"out/film-exit.mp4","lang":"en","ui":"landscape","s0":34650,"k":4,"dur":12},
+  {"out":"out/film-arrive.mp4","lang":"en","ui":"landscape","s0":38895,"k":4,"dur":12}
+]

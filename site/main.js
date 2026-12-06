@@ -7,6 +7,8 @@
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = () => innerWidth <= 860;
+  // The page is the drive in the clips: the Jaarbeurs, Utrecht to the Rijksmuseum, Amsterdam (Valhalla route).
+  const TRIP_KM = 39.5, TRIP_MIN = 40;
 
   /* ---------- language ---------- */
   const NL = {
@@ -20,21 +22,21 @@
     osm_h: 'De kaart lijkt op de straat waar je rijdt.',
     osm_p: 'Elke straat, elk gebouw en elke rijstrook komt uit OpenStreetMap. De omgeving blijft rustig, zodat die ene blauwe lijn het eerste is wat je ziet.',
     osm_f1k: 'Rijstroken uit', osm_f2k: 'Kaartdata', osm_f3k: 'Camera', osm_f3v: '60° kanteling, zoomt uit met je snelheid',
-    osm_cap: 'Apeldoorn, opgebouwd uit OSM-gebouwen en -straten.',
+    osm_cap: 'Utrecht, langs de Jaarbeurs: OSM-gebouwen en -straten in Drivrs eigen kaartstijl.',
     tr_h: 'Files, op jouw rijstrook.',
     tr_p: 'Files, ongelukken en afsluitingen komen live van NDW, de open data van de Nederlandse wegbeheerders. Drivr rangschikt er je routes mee voor vertrek en biedt een snellere aan als de weg verderop verandert.',
-    tr_cap: 'Langzaam verkeer bij Stroe: de vertraging, en de file op jouw strook.',
+    tr_cap: 'File op de A2 bij Vinkeveen: de waarschuwing, de vertraging in je aankomsttijd en dan de aftelling erdoorheen.',
     tr_t1k: 'Drie routes', tr_t1v: 'bij vertrek gerangschikt met live verkeer',
     tr_t2k: 'Snellere route', tr_t2v: 'aangeboden onderweg, nooit stiekem gewisseld',
     tr_t3k: 'File-aftelling', tr_t3v: 'meters te gaan en minuten vertraging',
     jn_h: 'Vier stroken. Twee richtingen. Niks gokken.',
-    jn_p: 'Op knooppunt Hoevelaken gaan de rechter twee stroken naar de A28. Drivr licht de linker twee op, en het kruispuntbeeld laat de splitsing zien voordat je er bent.',
+    jn_p: 'Net voorbij Utrecht splitst de A2: de rechter twee stroken buigen af, de linker twee gaan door naar Amsterdam. Drivr licht de linker twee op, zegt op tijd “nu naar links” en tekent de splitsing op de kaart voordat je er bent.',
     ln_h: 'Rijstroken, geen lijntjes.',
     ln_s1: 'Drivr telt hoeveel strookwissels je in het slechtste geval nodig hebt en waarschuwt op tijd. Hier: nu naar rechts, tot vier stroken.',
     ln_s2: 'De strookbalk is getekend zoals de rijbaan zelf, met jouw strook onderstreept.',
     ln_s3: 'Zit je goed, dan wordt de balk rustig. Alleen nog het blauw volgen.',
-    ln_s4k: 'Afrit 11', ln_s4: 'Baarn, Eembrugge. Genomen.',
-    ln_man: 'Neem de afrit', ln_dest: 'Afrit 11: Baarn, Eembrugge',
+    ln_s4k: 'Afrit', ln_s4: 'Amsterdam-Centrum. Genomen.',
+    ln_man: 'Neem de afrit', ln_dest: 'Amsterdam · Centrum',
     ar_h: 'Het blauwe tapijt, op de echte weg.',
     ar_p: 'Zet je telefoon in een houder en Drivr legt de route over het camerabeeld, vastgezet op de strooklijnen die hij een paar meter voor je vindt. Hij tekent alleen als het klopt: niet als de camera het dashboard ziet, niet bij zwakke GPS.',
     ar_c1: 'Laagstaande zon, auto voor je', ar_c2: 'Rechtsaf over 300 m', ar_c3: '20 m, de pijl groeit', ar_c4: 'Rechtdoor, in de regen', ar_c5: 'Richting de afrit', ar_c6: 'Spookrijden: meteen rood',
@@ -45,7 +47,7 @@
     fu_src: 'Gemeten op gesimuleerde ritten in de testsuite van de app.',
     vo_p: 'Handen aan het stuur. Spraak wordt op je telefoon herkend en nergens heen gestuurd. In het Engels, Nederlands, Duits, Frans en Spaans, in de taal waarin Drivr staat.',
     ex_h: 'De rest van de rit, geregeld.',
-    ex_round: 'Rotondes voor je geteld: tweede afslag, Bisschopsweg.',
+    ex_round: 'Na zonsondergang wordt de kaart vanzelf donker. Linksaf bij het Rijksmuseum.',
     ex_cam: 'Flitsers en trajectcontroles', ex_cam_p: 'Uit OpenStreetMap, met je gemiddelde over het traject.',
     ex_fuel: 'Tanken langs de route', ex_fuel_p: 'Op rijvolgorde, met één tik als tussenstop.',
     ex_music: 'Je muziek, één regel', ex_music_p: 'Spotify of elke andere speler, zonder de kaart te verlaten.',
@@ -62,7 +64,7 @@
     in_2: 'Sta je browser toe apps te installeren als Android daarom vraagt.',
     in_3: 'Werkt op Android 8.0 of nieuwer. Updates via dezelfde link.',
     ft_r: 'Routes', ft_t: 'Tiles', ft_tr: 'Verkeer',
-    ft_film: 'Video en schermen tonen de eigen weergave van de app; het verkeer in de film is gesimuleerd.',
+    ft_film: 'De clips zijn gerenderd met de eigen kaartstijl, lagen en schermen van de app op een echte Valhalla-route; de rit en de file zijn gesimuleerd.',
     odo_arr: 'AANKOMST', close: 'Sluiten'
   };
   const EN = {};
@@ -91,6 +93,7 @@
       el.textContent = l === 'nl' ? el.dataset.en.replace(/(\d)\.(\d)/g, '$1,$2') : el.dataset.en;
     });
     try { localStorage.setItem('drivr-lang', l); } catch (e) {}
+    if (typeof langVideos === 'function') langVideos();
     onScroll(true);
   }
   $$('.lang button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
@@ -102,21 +105,37 @@
   $$('.rv, .arrive').forEach(el => io.observe(el));
 
   /* ---------- videos: load near view, play only in view ---------- */
+  // Clips with the app's banners come in English and Dutch (data-src-nl / data-poster-nl).
   const vids = $$('video.lazyvid');
+  const vidSrc = v => (lang === 'nl' && v.dataset.srcNl) || v.dataset.src;
   const vio = new IntersectionObserver(es => es.forEach(e => {
     const v = e.target;
+    v.inView = e.isIntersecting;
     if (e.isIntersecting) {
-      if (!v.src && v.dataset.src) { v.src = v.dataset.src; }
+      if (!v.getAttribute('src') && v.dataset.src) { v.src = vidSrc(v); }
       if (!reduced) v.play().catch(() => {});
     } else if (!v.paused) v.pause();
   }), { rootMargin: '200px 0px' });
-  vids.forEach(v => vio.observe(v));
+  vids.forEach(v => { if (!v.dataset.posterEn) v.dataset.posterEn = v.getAttribute('poster') || ''; vio.observe(v); });
+  function langVideos() {
+    vids.forEach(v => {
+      if (!v.dataset.srcNl) return;
+      v.poster = (lang === 'nl' && v.dataset.posterNl) || v.dataset.posterEn;
+      const want = vidSrc(v);
+      if (v.getAttribute('src') && v.getAttribute('src') !== want) {
+        v.src = want;
+        if (v.inView && !reduced) v.play().catch(() => {});
+      }
+    });
+  }
 
   /* ---------- film ---------- */
   const film = $('#film'), filmV = $('#filmVideo');
   $$('[data-film]').forEach(b => b.addEventListener('click', () => {
     const s = filmV.querySelector('source');
     if (!s.src) { s.src = s.dataset.src; filmV.load(); }
+    // Captions in the page's language.
+    [...filmV.textTracks].forEach(t => { t.mode = t.language === lang ? 'showing' : 'disabled'; });
     film.showModal(); filmV.play().catch(() => {});
   }));
   film.addEventListener('close', () => filmV.pause());
@@ -199,11 +218,11 @@
           km = next ? lerp(k, +next.dataset.km, clamp((probe - top) / (next.offsetTop - top))) : k;
         }
       }
-      const rest = Math.max(0, 57 - km);
-      const min = Math.round(rest / 57 * 45);
+      const rest = Math.max(0, TRIP_KM - km);
+      const min = Math.round(rest / TRIP_KM * TRIP_MIN);
       odoKm.textContent = `${dec(rest < 10 ? rest.toFixed(1) : Math.round(rest))} km · ${min} min`;
       odoPlace.textContent = place;
-      odoBar.style.transform = `scaleX(${(km / 57).toFixed(4)})`;
+      odoBar.style.transform = `scaleX(${(km / TRIP_KM).toFixed(4)})`;
       const endTop = $('#download').offsetTop;
       odo.classList.toggle('show', y > vh * .6 && probe < endTop + 80);
 
