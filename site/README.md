@@ -20,3 +20,7 @@ Static page, no build step: `index.html`, `styles.css`, `main.js` and `assets/`.
   come from the same renderer in portrait.
 - Fonts: Overpass and Overpass Mono (SIL Open Font License), self-hosted.
 - Download button: `https://github.com/Sarcque/drivr/releases/download/latest/drivr.apk`.
+- Live location: `live/index.html` is the page people open from a link shared in the app
+  (Menu › Share live location). It reads the encrypted updates from the ntfy relay named in the
+  link (ntfy.sh by default) and decrypts them in the browser with the key in the `#fragment`;
+  nothing about the trip reaches GitHub Pages. MapLibre GL JS from unpkg, OpenFreeMap tiles.

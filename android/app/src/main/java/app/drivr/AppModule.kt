@@ -233,6 +233,35 @@ object AppModule {
   /** Home, work and recent destinations (on the phone only). */
   val savedPlaces: app.drivr.places.SavedPlacesStore by lazy { app.drivr.places.SavedPlacesStore(appContext) }
 
+  /** The driver's own stars, notes and photos per place; on the phone only. */
+  val placeNotes: app.drivr.places.PlaceNotesStore by lazy { app.drivr.places.PlaceNotesStore(appContext) }
+
+  /** Photos (Wikimedia, Panoramax) and reviews (Mangrove) for a place: open sources, no keys. */
+  val placeInfo: app.drivr.places.PlaceInfoClient by lazy {
+    app.drivr.places.PlaceInfoClient(
+        OkHttpClient.Builder().connectTimeout(Duration.ofSeconds(4)).callTimeout(Duration.ofSeconds(8)).build())
+  }
+
+  /** Images for place cards, cached in memory. */
+  val images: app.drivr.ui.ImageLoader by lazy {
+    app.drivr.ui.ImageLoader(
+        OkHttpClient.Builder()
+            .connectTimeout(Duration.ofSeconds(4))
+            .callTimeout(Duration.ofSeconds(12))
+            .addInterceptor { chain ->
+              chain.proceed(chain.request().newBuilder().header("User-Agent", app.drivr.places.PlaceInfoClient.USER_AGENT).build())
+            }
+            .build())
+  }
+
+  /** Live location sharing: end-to-end encrypted positions through a public ntfy relay. */
+  val liveSharer: app.drivr.share.LiveSharer by lazy {
+    app.drivr.share.LiveSharer(
+        OkHttpClient.Builder().connectTimeout(Duration.ofSeconds(5)).callTimeout(Duration.ofSeconds(10)).build(),
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+    )
+  }
+
   val settings: app.drivr.settings.SettingsStore by lazy { app.drivr.settings.SettingsStore(appContext) }
 
   /** Now-playing and play/pause/skip for whatever music app is playing (needs notification access). */

@@ -435,4 +435,45 @@
         <item quantity="one">%1$d carril</item>
         <item quantity="other">%1$d carriles</item>
     </plurals>
+
+    <!-- Place details: open now, photos, reviews, notes; live location -->
+    <string name="open_closes_at">Abierto · cierra a las %1$s</string>
+    <string name="open_closes_in">Cierra en %1$s</string>
+    <string name="open_now">Abierto ahora</string>
+    <string name="closed_opens_at">Cerrado · abre a las %1$s</string>
+    <string name="closed_opens_tomorrow">Cerrado · abre mañana a las %1$s</string>
+    <string name="closed_opens_day">Cerrado · abre el %1$s a las %2$s</string>
+    <string name="closed_now">Cerrado</string>
+    <string name="arrival_closed">Cerrado cuando llegues (%1$s)</string>
+    <string name="arrival_closed_short">Cerrado al llegar</string>
+    <string name="arrival_open">Abierto cuando llegues (%1$s)</string>
+    <string name="arrival_closes_soon">Cierra %1$s después de que llegues</string>
+    <string name="hours_title">Horario</string>
+    <string name="photos_title">Fotos</string>
+    <string name="photo_nearby">Cerca</string>
+    <string name="photo_street">Vista de calle</string>
+    <string name="photo_yours">Tuya</string>
+    <string name="photos_none">Aún no hay fotos libres de este lugar</string>
+    <string name="place_info_failed">No se pudieron cargar las fotos y reseñas</string>
+    <string name="reviews_title">Reseñas</string>
+    <string name="reviews_none">Aún no hay reseñas libres (Mangrove)</string>
+    <string name="reviews_source">Reseñas libres de Mangrove (CC BY 4.0)</string>
+    <string name="my_notes_title">Tus notas</string>
+    <string name="my_notes_private">Solo en este teléfono</string>
+    <string name="my_note_hint">Una nota: buen café, baños limpios …</string>
+    <string name="my_add_photo">Añadir foto</string>
+    <string name="my_stars_desc">%1$d estrellas</string>
+    <string name="photo_delete">Quitar foto</string>
+    <string name="live_share_message">Sigue mi viaje en directo:</string>
+    <string name="menu_share_live">Compartir ubicación en directo</string>
+    <string name="menu_stop_live">Dejar de compartir</string>
+    <string name="live_sharing">Ubicación compartida en directo</string>
+    <string name="live_sharing_paused">Relé ocupado, reintentando</string>
+    <string name="live_send_link">Enviar enlace</string>
+    <string name="live_stop">Parar</string>
+    <string name="settings_live_share">Ubicación en directo</string>
+    <string name="settings_share_name">Tu nombre para quien te sigue</string>
+    <string name="settings_share_name_sub">Se muestra en la página de seguimiento</string>
+    <string name="settings_share_relay">Servidor de relé (ntfy)</string>
+    <string name="settings_share_relay_sub">Cifrado de extremo a extremo: el servidor no ve posiciones. Vacío = ntfy.sh (gratis, público)</string>
 </resources>

@@ -226,6 +226,10 @@ private fun SettingsContent(
           Text("›", color = Drivr.accent, fontSize = 22.sp)
         }
       }
+      Section(stringResource(R.string.settings_live_share)) {
+        TextSetting(stringResource(R.string.settings_share_name), stringResource(R.string.settings_share_name_sub), settings.shareName, "") { v -> onChange { it.copy(shareName = v.take(30)) } }
+        TextSetting(stringResource(R.string.settings_share_relay), stringResource(R.string.settings_share_relay_sub), settings.shareRelay, "https://ntfy.sh") { v -> onChange { it.copy(shareRelay = v.trim()) } }
+      }
       Section(stringResource(R.string.settings_developer)) {
         Toggle(stringResource(R.string.settings_test_drive), stringResource(R.string.settings_test_drive_sub), settings.showTestDrive) { v -> onChange { it.copy(showTestDrive = v) } }
         Toggle(stringResource(R.string.settings_record_trips), stringResource(R.string.settings_record_trips_sub), settings.recordTrips) { v -> onChange { it.copy(recordTrips = v) } }
@@ -474,4 +478,29 @@ private fun tripDetails(t: app.drivr.location.TripFiles.Trip): String {
   val size = if (mb >= 0.1) "%.1f MB".format(app.drivr.i18n.L10n.locale, mb) else "${(t.bytes / 1024).coerceAtLeast(1)} kB"
   val first = if (t.recording) stringResource(R.string.settings_trip_recording) else formatDuration(t.durationMs / 1000.0)
   return "$first · $size"
+}
+
+/** A setting with a line of text (name, server address). */
+@Composable
+private fun TextSetting(title: String, sub: String, value: String, placeholder: String, onValue: (String) -> Unit) {
+  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Text(title, color = Drivr.text, fontSize = 16.sp)
+    Text(sub, color = Drivr.textMuted, fontSize = 13.sp)
+    Spacer(Modifier.height(8.dp))
+    var text by remember { mutableStateOf(value) }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Drivr.cardBand).padding(horizontal = 12.dp, vertical = 10.dp)) {
+      if (text.isEmpty()) Text(placeholder, color = Drivr.inactive, fontSize = 15.sp)
+      androidx.compose.foundation.text.BasicTextField(
+          value = text,
+          onValueChange = {
+            text = it
+            onValue(it)
+          },
+          singleLine = true,
+          textStyle = androidx.compose.ui.text.TextStyle(color = Drivr.text, fontSize = 15.sp),
+          cursorBrush = androidx.compose.ui.graphics.SolidColor(Drivr.accent),
+          modifier = Modifier.fillMaxWidth(),
+      )
+    }
+  }
 }

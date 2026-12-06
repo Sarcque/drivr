@@ -292,6 +292,16 @@ shared community resources, so don't ship a real release against them:
   `docker run -p 8002:8002 -v $PWD/data:/custom_files ghcr.io/valhalla/valhalla-scripted` and an
   OSM extract (or use the ready setup in `routing/`), then put its URL in `drivr.routingUrls` in
   `android/local.properties` (`DRIVR_ROUTING_URLS` in CI).
+- Open now: from the OSM `opening_hours` tag, parsed on the phone (with national holidays for
+  NL, BE, DE, FR, ES, LU). Uncommon syntax (sunrise, school holidays, week numbers) shows the raw
+  tag instead. Regional holidays are not known.
+- Place photos and reviews: Wikidata/Wikimedia Commons, Panoramax street-level pictures and
+  Mangrove open reviews (all free, no key). Most ordinary places have none; there are no Google
+  photos or reviews. Your own stars, notes and photos stay on the phone.
+- Live location: positions go end-to-end encrypted (AES-256-GCM, key only in the link) through a
+  public ntfy relay (ntfy.sh by default, or your own server in Settings) to `site/live/` on GitHub
+  Pages. The relay sees the phone's IP address and when updates are sent, not where you are.
+  ntfy.sh rate-limits free use, so updates come about every 30 s; GitHub Pages must be on.
 - Places and cameras: public Overpass instances (overpass-api.de, private.coffee) and Photon
   (komoot). Same fair-use caveat; both are self-hostable.
 - Map tiles: OpenFreeMap, drawn with Drivr's own style. Free with no limits stated; it will be

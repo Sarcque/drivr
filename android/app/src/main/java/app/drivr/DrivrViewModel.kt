@@ -163,6 +163,9 @@ class DrivrViewModel(
     private val alternatives: AlternativeRoutesClient = AppModule.alternativeRoutes,
     private val borderReports: app.drivr.traffic.BorderReportsClient = AppModule.borderReports,
     private val savedStore: app.drivr.places.SavedPlacesStore = AppModule.savedPlaces,
+    private val placeInfo: app.drivr.places.PlaceInfoClient = AppModule.placeInfo,
+    private val notesStore: app.drivr.places.PlaceNotesStore = AppModule.placeNotes,
+    private val sharer: app.drivr.share.LiveSharer = AppModule.liveSharer,
 ) : DefaultNavigationViewModel(core, valhallaExtendedOSRMAnnotationPublisher()) {
 
   private val hasLocationPermission = MutableStateFlow(false)
@@ -312,8 +315,13 @@ class DrivrViewModel(
     viewModelScope.launch {
       // GPS for the map only while Drivr is on screen or a route runs: with Drivr in the
       // background and no trip, nothing listens, so GPS and the motion sensors switch off.
-      combine(hasLocationPermission, inForeground, core.state.map { it.tripState is uniffi.ferrostar.TripState.Navigating }) { granted, fg, nav ->
-            if (!granted) 0 else if (fg || nav) 2 else 1
+      combine(
+              hasLocationPermission, inForeground,
+              core.state.map { it.tripState is uniffi.ferrostar.TripState.Navigating },
+              sharer.state.map { it.session != null }.distinctUntilChanged(),
+          ) { granted, fg, nav, sharing ->
+            // Sharing live location keeps GPS on in the background too (until the share stops).
+            if (!granted) 0 else if (fg || nav || sharing) 2 else 1
           }
           .distinctUntilChanged()
           .flatMapLatest { mode ->
@@ -326,6 +334,7 @@ class DrivrViewModel(
           .collect {
             browsingLocation.value = it
             if (hasLocationPermission.value) liveFix.value = it
+            if (sharer.state.value.session != null) sharedPosition(it)?.let(sharer::offer)
             // Off the main thread: it measures the fix against the whole route (long on a long trip).
             kotlinx.coroutines.withContext(Dispatchers.Default) { checkRouteStanding(it) }
           }
@@ -825,6 +834,7 @@ class DrivrViewModel(
   /** Opens a place; while navigating, asks Valhalla for the real extra time of stopping there. */
   fun selectPlace(result: PlaceResult?) {
     _places.value = _places.value.copy(selected = result, exactDetourS = null)
+    loadPlaceExtras(result?.place)
     val dest = destination ?: return
     if (result == null || !super.navigationUiState.value.isNavigating()) return
     val from = super.navigationUiState.value.location ?: return
@@ -1163,6 +1173,8 @@ class DrivrViewModel(
   }
 
   override fun stopNavigation() {
+    // Sharing is for the trip: it ends with it (the follower's page says "stopped").
+    stopLiveShare()
     _plan.value = PlanState()
     destination = null
     simulating = false
@@ -1174,6 +1186,92 @@ class DrivrViewModel(
     _places.value = PlacesState()
     locationProvider.disableSimulation()
     core.stopNavigation()
+  }
+
+  // ---- Place details: open now, photos, reviews, own notes ----------------------------------------
+
+  private val _placeExtras = MutableStateFlow<app.drivr.places.PlaceExtras?>(null)
+  /** Photos and reviews for the open place card (null until asked). */
+  val placeExtras: StateFlow<app.drivr.places.PlaceExtras?> = _placeExtras.asStateFlow()
+  /** The driver's own notes, by place. */
+  val placeNotes: StateFlow<Map<String, app.drivr.places.PlaceNote>> = notesStore.notes
+  private var extrasJob: Job? = null
+
+  private fun loadPlaceExtras(place: Place?) {
+    extrasJob?.cancel()
+    if (place == null || place.id.startsWith("pin/")) {
+      _placeExtras.value = null
+      return
+    }
+    _placeExtras.value = placeInfo.cached(place) ?: app.drivr.places.PlaceExtras(place.id)
+    extrasJob =
+        viewModelScope.launch(Dispatchers.IO) {
+          placeInfo.load(place) { e -> if (_places.value.selected?.place?.id == place.id) _placeExtras.value = e }
+        }
+  }
+
+  fun retryPlaceExtras() = loadPlaceExtras(_places.value.selected?.place)
+
+  fun setPlaceStars(place: Place, stars: Int) = notesStore.update(place) { it.copy(stars = if (it.stars == stars) 0 else stars) }
+
+  fun setPlaceNote(place: Place, text: String) = notesStore.update(place) { it.copy(text = text.take(500)) }
+
+  fun addPlacePhoto(place: Place, uri: android.net.Uri) {
+    viewModelScope.launch(Dispatchers.IO) {
+      val name = notesStore.importPhoto(uri) ?: return@launch
+      notesStore.update(place) { it.copy(photos = it.photos + name) }
+    }
+  }
+
+  fun deletePlacePhoto(place: Place, name: String) = notesStore.deletePhoto(place, name)
+
+  // ---- Live location sharing ----------------------------------------------------------------------
+
+  /** The running share (link, last update, problems). */
+  val liveShare: StateFlow<app.drivr.share.LiveShareState> = sharer.state
+
+  /**
+   * Starts sharing and returns the text for the share sheet (link + arrival time). Stops by
+   * itself after arrival, or after [hours] when no trip runs.
+   */
+  fun startLiveShare(hours: Int = 2): String {
+    val s = settings.value
+    val untilMs = System.currentTimeMillis() + hours * 3600_000L
+    val session = sharer.start(s.shareRelay.trim().ifBlank { app.drivr.share.ShareSession.DEFAULT_RELAY }, app.drivr.share.ShareSession.DEFAULT_VIEWER, untilMs)
+    navigationUiState.value.location?.let { sharedPosition(it)?.let(sharer::offer) }
+    val link = session.link(app.drivr.share.ShareSession.DEFAULT_VIEWER)
+    val eta = shareEtaText()
+    return listOfNotNull(L10n.s(R.string.live_share_message), link, eta).joinToString("\n")
+  }
+
+  fun stopLiveShare() = sharer.stop(navigationUiState.value.location?.let { sharedPosition(it) })
+
+  /** Text to send the link again (to another person) while a share runs. */
+  fun liveShareText(): String? = sharer.state.value.link?.let { listOfNotNull(L10n.s(R.string.live_share_message), it, shareEtaText()).joinToString("\n") }
+
+  private fun sharedPosition(loc: UserLocation): app.drivr.share.SharedPosition? {
+    val ui = super.navigationUiState.value
+    val nav = ui.isNavigating()
+    val progress = ui.progress.takeIf { nav }
+    val delay = if (nav) trafficAhead.value.sumOf { it.event.delaySeconds ?: 0.0 } else 0.0
+    val nowS = System.currentTimeMillis() / 1000
+    val arrived = core.state.value.tripState is uniffi.ferrostar.TripState.Complete
+    val dest = destination?.coordinate.takeIf { nav }
+    return app.drivr.share.SharedPosition(
+        lat = loc.coordinates.lat,
+        lon = loc.coordinates.lng,
+        speed = loc.speed?.value,
+        bearing = loc.courseOverGround?.degrees?.toDouble(),
+        accuracyM = loc.horizontalAccuracy,
+        time = nowS,
+        eta = progress?.let { nowS + (it.durationRemaining + delay).toLong() },
+        destination = destinationName.takeIf { nav },
+        destLat = dest?.lat,
+        destLon = dest?.lng,
+        remainingM = progress?.distanceRemaining,
+        state = if (arrived) "arrived" else "driving",
+        name = settings.value.shareName.trim().takeIf { it.isNotEmpty() },
+    )
   }
 
   // ---- "Hey Drivr" voice commands ----------------------------------------------------------------
@@ -1739,6 +1837,10 @@ class DrivrViewModel(
             kotlinx.coroutines.delay(if (fg) ARRIVED_SHOWN_MS else ARRIVED_BACKGROUND_MS)
             if (core.state.value.tripState is uniffi.ferrostar.TripState.Complete) {
               Log.i(TAG, "Arrived: ending the trip")
+              // A live share ends with the trip: the follower sees "arrived" last.
+              navigationUiState.value.location?.let { loc -> sharedPosition(loc)?.let { sharer.offer(it.copy(state = "arrived")) } }
+              kotlinx.coroutines.delay(3_000)
+              sharer.stop(null)
               stopNavigation()
             }
           }
