@@ -248,6 +248,70 @@ class VoiceEngine(context: Context, private val http: OkHttpClient) {
 
   val listening: Boolean get() = service != null
 
+  private var dictation: org.vosk.android.SpeechService? = null
+
+  /**
+   * One free answer with the same model but no phrase list (for phones without a dictation
+   * engine of their own). Call [stop] first: the microphone serves one recogniser at a time.
+   * [onDone] gets the text, or null when nothing was understood within ~8 s.
+   */
+  fun dictate(onPartial: (String) -> Unit, onDone: (String?) -> Unit) {
+    val m = model
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    if (!isReady(m) || !nativeOk) {
+      onDone(null)
+      return
+    }
+    scope.launch {
+      try {
+        val vm = loaded?.takeIf { it.first == m }?.second ?: org.vosk.Model(dirOf(m).path).also {
+          loaded?.second?.close()
+          loaded = m to it
+        }
+        val s = org.vosk.android.SpeechService(org.vosk.Recognizer(vm, SAMPLE_RATE), SAMPLE_RATE)
+        var done = false
+        fun finish(text: String?) {
+          if (done) return
+          done = true
+          main.post {
+            stopDictation()
+            onDone(text)
+          }
+        }
+        val ok =
+            s.startListening(
+                object : org.vosk.android.RecognitionListener {
+                  override fun onPartialResult(hypothesis: String?) {
+                    textOf(hypothesis, "partial")?.let { p -> main.post { onPartial(p) } }
+                  }
+
+                  override fun onResult(hypothesis: String?) {
+                    textOf(hypothesis, "text")?.let(::finish)
+                  }
+
+                  override fun onFinalResult(hypothesis: String?) = finish(textOf(hypothesis, "text"))
+
+                  override fun onError(exception: Exception?) = finish(null)
+
+                  override fun onTimeout() = finish(null)
+                },
+                8_000)
+        if (!ok) finish(null) else dictation = s
+      } catch (e: Throwable) {
+        Log.w(TAG, "Could not dictate", e)
+        main.post { onDone(null) }
+      }
+    }
+  }
+
+  fun stopDictation() {
+    dictation?.let {
+      runCatching { it.stop() }
+      runCatching { it.shutdown() }
+    }
+    dictation = null
+  }
+
   companion object {
     private const val TAG = "VoiceEngine"
     private const val READY_MARKER = ".drivr-ready"

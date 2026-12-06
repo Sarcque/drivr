@@ -69,7 +69,7 @@ fun VoiceCard(ui: VoiceUi, onDismiss: () -> Unit, modifier: Modifier = Modifier)
           .padding(horizontal = 16.dp, vertical = 14.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      val active = ui is VoiceUi.Awake
+      val active = ui is VoiceUi.Awake || ui is VoiceUi.Dictating
       MicBadge(active)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
@@ -80,9 +80,19 @@ fun VoiceCard(ui: VoiceUi, onDismiss: () -> Unit, modifier: Modifier = Modifier)
                 if (ui.heard.isBlank()) stringResource(R.string.voice_say_command) else "“${ui.heard}”",
                 color = Drivr.textMuted, fontSize = 15.sp)
           }
+          is VoiceUi.Dictating -> {
+            Text(stringResource(R.string.voice_where_to), color = Drivr.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (ui.heard.isBlank()) stringResource(R.string.voice_say_place) else "“${ui.heard}”",
+                color = Drivr.textMuted, fontSize = 15.sp)
+          }
           is VoiceUi.Answer -> {
             if (ui.heard.isNotBlank()) Text("“${ui.heard}”", color = Drivr.textMuted, fontSize = 14.sp)
             Text(ui.reply.text, color = if (ui.reply.ok) Drivr.text else Drivr.hint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 23.sp)
+            ui.reply.hint?.let {
+              Spacer(Modifier.size(6.dp))
+              Text(it, color = Drivr.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
           }
           is VoiceUi.Help -> {
             if (ui.heard.isNotBlank()) {
@@ -108,6 +118,7 @@ val VOICE_EXAMPLES =
     listOf(
         R.string.voice_ex_tolls, R.string.voice_ex_eta, R.string.voice_ex_fuel, R.string.voice_ex_home,
         R.string.voice_ex_traffic, R.string.voice_ex_turn, R.string.voice_ex_mute, R.string.voice_ex_stop,
+        R.string.voice_ex_add_stop, R.string.voice_ex_destination,
     )
 
 @Composable

@@ -8,13 +8,12 @@ import app.drivr.offline.OfflineMapsState
 import app.drivr.offline.OfflineRegions
 import app.drivr.offline.RegionPhase
 import app.drivr.offline.RegionState
-import app.drivr.settings.Settings
 import com.android.resources.Density
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
-/** Settings › Offline maps at the size of Joris's phone: areas on the phone, areas to add, Settings row. */
+/** Settings › Offline maps at the size of Joris's phone: areas on the phone and areas to add (the Settings row is in BasicsScreenshotTest). */
 class OfflineMapsScreenshotTest {
   init {
     TestStrings.install()
@@ -48,6 +47,4 @@ class OfflineMapsScreenshotTest {
     val s = state.copy(onWifi = false, regions = state.regions.map { if (it.def.id == "nl-ge") it.copy(phase = RegionPhase.WAITING_WIFI) else it })
     paparazzi.snapshot { OfflineMapsScreen(s, OfflineMapsActions(), {}) }
   }
-
-  @Test fun settingsRow() = paparazzi.snapshot { SettingsScreen(Settings(), {}, {}, offline = state.copy(regions = state.regions.take(1))) }
 }

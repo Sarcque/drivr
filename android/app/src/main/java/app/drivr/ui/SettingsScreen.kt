@@ -152,6 +152,7 @@ private fun SettingsContent(
         Toggle(stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_sub), settings.voice) { v -> onChange { it.copy(voice = v) } }
         Toggle(stringResource(R.string.settings_ar), stringResource(R.string.settings_ar_sub), settings.arEnabled) { v -> onChange { it.copy(arEnabled = v) } }
         Toggle(stringResource(R.string.settings_ar_auto), stringResource(R.string.settings_ar_auto_sub), settings.arAuto, enabled = settings.arEnabled) { v -> onChange { it.copy(arAuto = v) } }
+        Toggle(stringResource(R.string.settings_ar_lanes), stringResource(R.string.settings_ar_lanes_sub), settings.arLaneDetection, enabled = settings.arEnabled) { v -> onChange { it.copy(arLaneDetection = v) } }
       }
       Section(stringResource(R.string.settings_voice_commands_section)) { VoiceCommandsSettings(settings, onChange, voice) }
       Section(stringResource(R.string.settings_route)) {
@@ -228,7 +229,10 @@ private fun SettingsContent(
       Section(stringResource(R.string.settings_developer)) {
         Toggle(stringResource(R.string.settings_test_drive), stringResource(R.string.settings_test_drive_sub), settings.showTestDrive) { v -> onChange { it.copy(showTestDrive = v) } }
         Toggle(stringResource(R.string.settings_record_trips), stringResource(R.string.settings_record_trips_sub), settings.recordTrips) { v -> onChange { it.copy(recordTrips = v) } }
-        if (settings.recordTrips) RecordedTrips(recordedTrips)
+        if (settings.recordTrips) {
+          Toggle(stringResource(R.string.settings_record_frames), stringResource(R.string.settings_record_frames_sub), settings.recordCameraFrames) { v -> onChange { it.copy(recordCameraFrames = v) } }
+          RecordedTrips(recordedTrips)
+        }
       }
       Text(
           stringResource(R.string.settings_credits),

@@ -256,7 +256,7 @@ class BasicsScreenshotTest {
             t("f", day - 4 * 86_400_000, 8, "Hoevelaken", 410),
             t("g", day - 5 * 86_400_000, 19, "Soest", 1200),
         )
-    paparazzi.snapshot { ScrolledSettings(offset = 1812, settings = Settings(avoidTolls = true, recordTrips = true), trips = trips) }
+    paparazzi.snapshot { ScrolledSettings(offset = 1900, settings = Settings(avoidTolls = true, recordTrips = true), trips = trips) }
   }
 
   /** The settings screen as if scrolled down by [offset] dp (Paparazzi can't scroll). */
@@ -269,7 +269,7 @@ class BasicsScreenshotTest {
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0E1013))) {
       Box(
           Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
-              .requiredHeight(2600.dp)
+              .requiredHeight(3000.dp)
               .offset(y = (-offset).dp)
       ) {
         SettingsScreen(settings, {}, {}, saved = saved, recordedTrips = trips)

@@ -398,6 +398,7 @@ fun NavigationScene(viewModel: DrivrViewModel) {
           PlacesLayer(
               results = places.selected?.let { listOf(it) } ?: places.results,
               selectedId = places.selected?.place?.id,
+              numbered = places.numbered && places.selected == null,
           )
           ChevronPuck(state)
         },
@@ -408,6 +409,10 @@ fun NavigationScene(viewModel: DrivrViewModel) {
       ArJunctionView(
           ui = uiState,
           standing = routeStanding,
+          laneDetection = settings.arLaneDetection,
+          lanes =
+              uiState.visualInstruction?.let { (it.subContent?.laneInfo ?: it.primaryContent.laneInfo)?.takeIf { l -> l.isNotEmpty() } }
+                  ?: uiState.currentStepLanes() ?: emptyList(),
           onClose = {
             arManual = false
             arSnoozed = true
@@ -510,6 +515,8 @@ fun NavigationScene(viewModel: DrivrViewModel) {
             modifier = m,
             onRetry = viewModel::retryPlaces,
             maxListHeight = if (landscape) 150.dp else 330.dp,
+            onAdd = if (navigating) ({ r: app.drivr.places.PlaceResult -> viewModel.addStop(r.place) }) else null,
+            onRemoveStop = if (navigating) viewModel::removeStop else null,
         )
       }
     }

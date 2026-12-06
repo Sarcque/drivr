@@ -44,6 +44,16 @@ object AppModule {
   /** Where the current trip goes, for the notification; set by the view model. */
   @Volatile var destinationLabel: (() -> String?)? = null
 
+  /**
+   * One trip for the whole app: the phone screen and the Android Auto screen show and steer the
+   * same view model, so a trip started on the phone continues in the car and the other way round.
+   * It lives as long as the app process (not as long as one screen).
+   */
+  private val viewModels = androidx.lifecycle.ViewModelStore()
+  val navigation: DrivrViewModel by lazy {
+    androidx.lifecycle.ViewModelProvider.create(viewModels, androidx.lifecycle.ViewModelProvider.NewInstanceFactory())[DrivrViewModel::class]
+  }
+
   private lateinit var appContext: Context
   val context: Context get() = appContext
 

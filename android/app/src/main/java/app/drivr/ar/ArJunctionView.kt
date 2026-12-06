@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -70,6 +71,10 @@ import app.drivr.ui.Drivr
 import app.drivr.ui.RouteStandingCard
 import app.drivr.ui.Standing
 import app.drivr.ui.formatDistance
+import app.drivr.ui.MOTORWAY_HEADS_UP_M
+import app.drivr.ui.laneChangeStartM
+import app.drivr.ui.laneChangesNeeded
+import app.drivr.ui.laneHint
 import com.stadiamaps.ferrostar.composeui.views.components.maneuver.ManeuverImage
 import com.stadiamaps.ferrostar.core.NavigationUiState
 import java.util.concurrent.Executors
@@ -149,6 +154,10 @@ fun ArJunctionView(
     standing: RouteStanding,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Settings › Lane detection with the camera. */
+    laneDetection: Boolean = true,
+    /** Lanes at the next maneuver (OSM turn:lanes), left to right. */
+    lanes: List<uniffi.ferrostar.LaneInfo> = emptyList(),
 ) {
   val context = LocalContext.current
   var hasCamera by remember {
@@ -167,6 +176,28 @@ fun ArJunctionView(
   var fovDeg by remember { mutableStateOf(68.0) }
   val engine = remember { ArPoseEngine({ fovDeg }) }
   RegisterPoseSensors(engine)
+  LaunchedEffect(laneDetection) { engine.laneLockEnabled = laneDetection }
+  // Lanes ahead: the wide lane scan runs while their advice is (nearly) on screen.
+  val distanceToManeuver = ui.progress?.distanceToNextManeuver
+  val lanesStart = laneChangeStartM(laneChangesNeeded(lanes))
+  LaunchedEffect(lanes, distanceToManeuver) {
+    engine.activeLanes = lanes.map { it.active }
+    engine.distanceToManeuverM = distanceToManeuver
+    engine.lanesMatter = lanes.isNotEmpty() && (distanceToManeuver ?: Double.MAX_VALUE) <= lanesStart + MOTORWAY_HEADS_UP_M + 500.0
+  }
+  // Which lane the camera sees the car in, for the lane strip and the carpet. Polled: it changes
+  // a few times a second at most.
+  var laneMove by remember { mutableStateOf<LaneMove?>(null) }
+  LaunchedEffect(engine, lanes) {
+    while (true) {
+      laneMove = if (lanes.isEmpty()) null else laneMove(lanes.map { it.active }, engine.lanePosition())
+      kotlinx.coroutines.delay(300)
+    }
+  }
+  val latestMove by rememberUpdatedState(laneMove)
+  val latestDistance by rememberUpdatedState(distanceToManeuver)
+  // The carpet's lead into the next lane, eased so it slides over instead of jumping.
+  val laneStepAnim = remember { doubleArrayOf(0.0, 0.0) } // value, last frame nanos
   // The driver's own alignment survives closing AR and restarting the app: a mount stays put.
   val prefs = remember { context.getSharedPreferences("drivr_ar", android.content.Context.MODE_PRIVATE) }
   LaunchedEffect(engine) {
@@ -280,7 +311,16 @@ fun ArJunctionView(
         val routeHeading = routeHeadingAtCar(raw, bearingDeg(raw.first(), raw[minOf(5, raw.lastIndex)]))
         engine.routeLine = raw
         // Onto the lane the camera sees.
-        val line = shiftSideways(raw, routeHeading, engine.laneShiftM())
+        val inLane = shiftSideways(raw, routeHeading, engine.laneShiftM())
+        // Time to move over (the camera knows which lane we're in): the carpet leads one lane
+        // across, as a lane change drawn on the road, starting 12 m ahead and done about 2 s further on.
+        val step = carpetLaneStep(latestMove, latestDistance, lanesStart)
+        val dtA = if (laneStepAnim[1] == 0.0) 0.0 else ((now - laneStepAnim[1]) / 1e9).coerceIn(0.0, 0.1)
+        laneStepAnim[1] = now.toDouble()
+        laneStepAnim[0] += (step - laneStepAnim[0]).coerceIn(-dtA, dtA)
+        val lead = laneStepAnim[0] * engine.laneWidthM()
+        val rampFrom = 12.0
+        val line = if (abs(lead) < 0.02) inLane else shiftRamp(inLane, lead, rampFrom, rampFrom + maxOf(25.0, follower.odometer.speedMps() * 2.2))
         val projector = ArProjector(engine.pose(routeHeading), size.width, size.height, fovDeg)
         val t = if (dragging) ArTrack.MANUAL else track
         // Chevrons fixed to the road (they pass under the car like the lane dashes do), which is what
@@ -312,6 +352,9 @@ fun ArJunctionView(
         dragging = dragging,
         cameraOk = hasCamera,
         onClose = onClose,
+        lanes = lanes,
+        laneMove = laneMove,
+        lanesPaused = laneDetection && engine.lanesPausedForHeat,
     )
   }
 }
@@ -382,8 +425,14 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
                   Preview.Builder().setResolutionSelector(fourThree).build().also { it.surfaceProvider = view.surfaceProvider }
               val estimator = VanishingPointEstimator()
               val laneDetector = LaneDetector()
+              val scanner = RoadLineScanner()
               var lastMs = 0L
               var lumaBuf: ByteArray? = null
+              var hiBuf: FloatArray? = null
+              // Battery and heat: how often and how much to analyse, looked at every few seconds.
+              val power = ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+              var budget = CameraBudget.of(0, false, engine.laneLockEnabled, engine.lanesMatter)
+              var budgetMs = 0L
               val analysis =
                   ImageAnalysis.Builder()
                       .setResolutionSelector(
@@ -401,7 +450,13 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
               analysis.setAnalyzer(executor) { image ->
                 image.use {
                   val now = System.currentTimeMillis()
-                  if (now - lastMs < 180) return@use
+                  if (now - budgetMs > 3000) {
+                    budgetMs = now
+                    val thermal = if (android.os.Build.VERSION.SDK_INT >= 29) power.currentThermalStatus else 0
+                    budget = CameraBudget.of(thermal, power.isPowerSaveMode, engine.laneLockEnabled, engine.lanesMatter)
+                    engine.lanesPausedForHeat = thermal >= 3
+                  }
+                  if (now - lastMs < budget.intervalMs) return@use
                   lastMs = now
                   val plane = it.planes[0]
                   val buf = plane.buffer
@@ -417,8 +472,25 @@ private fun CameraWithRoadTracking(engine: ArPoseEngine, onFov: (Double) -> Unit
                   // Lane lines, laid out along the route with the pose we draw with.
                   val pose = engine.peekPose()
                   val heading = engine.routeHeading()
-                  if (pose != null && heading != null) {
-                    engine.onLane(laneDetector.detect(img, pose, engine.fovDeg(), heading, engine.routeLine, engine.laneWidthM()))
+                  if (pose != null && heading != null && budget.laneLines) {
+                    val route = engine.routeLine
+                    val m = laneDetector.detect(img, pose, engine.fovDeg(), heading, route, engine.laneWidthM())
+                    engine.onLane(m)
+                    if (budget.laneScan) {
+                      // Which lane of the road: every line across it, on the full-size picture
+                      // (dashes 15-20 m ahead are only a few pixels long).
+                      val hi = uprightLuma(bytes, it.width, it.height, plane.rowStride, it.imageInfo.rotationDegrees,
+                          longSide = minOf(640, maxOf(it.width, it.height)), reuse = hiBuf)
+                      hiBuf = hi.pixels
+                      val scanPose = pose.copy(pitchDownDeg = pose.pitchDownDeg + (m?.pitchErrorDeg ?: 0.0).coerceIn(-3.0, 3.0))
+                      engine.onRoadScan(scanner.scan(hi, scanPose, engine.fovDeg(), heading, route))
+                      if (FrameRecorder.wants(android.os.SystemClock.elapsedRealtime())) {
+                        FrameRecorder.offer(android.os.SystemClock.elapsedRealtime(), hi, scanPose, engine.fovDeg(), heading, route,
+                            engine.speed(), engine.laneWidthM(), engine.activeLanes, engine.distanceToManeuverM, engine.lanePosition())
+                      }
+                    } else {
+                      engine.onRoadScan(null)
+                    }
                   }
                 }
               }
@@ -892,6 +964,9 @@ internal fun ArChrome(
     cameraOk: Boolean,
     dragging: Boolean = false,
     onClose: () -> Unit,
+    lanes: List<uniffi.ferrostar.LaneInfo> = emptyList(),
+    laneMove: LaneMove? = null,
+    lanesPaused: Boolean = false,
 ) {
   Box(Modifier.fillMaxSize()) {
     Column(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth()) {
@@ -899,6 +974,21 @@ internal fun ArChrome(
         RouteStandingCard(standing, rerouting)
       } else if (maneuver != null) {
         ArTurnCard(maneuver, distanceToManeuver)
+        if (lanes.isNotEmpty() && laneHint(lanes) != null) {
+          Spacer(Modifier.height(8.dp))
+          // The lane strip, with the car's lane marked when the camera knows it.
+          app.drivr.ui.LaneGuidanceStrip(
+              lanes,
+              distanceToManeuverM = distanceToManeuver,
+              motorway = maneuver.maneuverType == uniffi.ferrostar.ManeuverType.OFF_RAMP ||
+                  maneuver.maneuverType == uniffi.ferrostar.ManeuverType.FORK || lanes.size >= 3,
+              move = laneMove,
+              modifier = Modifier.fillMaxWidth()
+                  .clip(RoundedCornerShape(Drivr.cardRadius))
+                  .background(Drivr.card.copy(alpha = 0.92f))
+                  .padding(horizontal = 14.dp, vertical = 10.dp),
+          )
+        }
       }
     }
     if (standing is RouteStanding.WrongWay) {
@@ -926,6 +1016,7 @@ internal fun ArChrome(
             when {
               !cameraOk -> stringResource(R.string.ar_no_camera)
               dragging -> stringResource(R.string.ar_dragging)
+              lanesPaused -> stringResource(R.string.ar_lanes_paused)
               track == ArTrack.AIM_AT_ROAD -> stringResource(R.string.ar_aim_at_road)
               track == ArTrack.WEAK_GPS -> stringResource(R.string.ar_weak_gps)
               track == ArTrack.MANUAL -> stringResource(R.string.ar_manual)
