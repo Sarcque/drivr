@@ -102,6 +102,42 @@
   </div>
 </section>
 
+<!-- km 3 · zoom follows speed -->
+<section class="lanes scene" id="zoom" data-km="3" data-place="A2 · Oudenrijn" data-cuts=".3,.55,.76">
+  <div class="lanes-sticky">
+    <div class="wrap lanes-grid">
+      <div class="lanes-copy">
+        <p class="post"><b>A2</b><span>3,0</span></p>
+        <h2 data-i18n="zm_h">Zoomed to your speed.</h2>
+        <ol class="steps">
+          <li class="on"><b class="mono">30 km/h</b><p data-i18n="zm_s1">In town the map stays close: the buildings, the side streets, the next corner.</p></li>
+          <li><b class="mono">80 km/h</b><p data-i18n="zm_s2">Faster, and it pulls back. Each step out doubles the road you see ahead.</p></li>
+          <li><b class="mono">130 km/h</b><p data-i18n="zm_s3">On the A2 you see about four times as much road as in town, so the map never races under the car.</p></li>
+          <li><b class="mono" data-i18n="ln_s4k">Exit</b><p data-i18n="zm_s4">Fifteen seconds before an exit it closes in again, so you see the junction itself. Never a jump, always eased.</p></li>
+        </ol>
+      </div>
+      <div class="sim day" aria-hidden="true">
+        <canvas class="world"></canvas>
+        <div class="sim-haze"></div>
+        <div class="banner off">
+          <div class="banner-top">
+            <svg class="banner-icon" viewBox="0 0 48 48"><path d="M14 44V20c0-4 3-7 7-7h13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M30 5l10 8-10 8z" fill="#fff"/></svg>
+            <div>
+              <div class="banner-dist" data-z="dist">1.2 km</div>
+              <div class="banner-man" data-i18n="ln_man">Take the exit</div>
+            </div>
+          </div>
+        </div>
+        <div class="sim-chrome">
+          <div class="speed"><span class="limit" data-z="limit">50</span><span class="mono" data-z="speed">30</span><small>km/h</small></div>
+        </div>
+        <div class="zchip"><span><b class="mono" data-z="zoom">17.6</b> <small>zoom</small></span><span class="zmul"><b class="mono" data-z="mul">×1</b> <small data-i18n="zm_road">road ahead</small></span></div>
+      </div>
+    </div>
+    <div class="lanes-progress" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+
 <!-- km 8,1 · A2 split -->
 <section class="sec junction" data-km="8.1" data-place="A2 · Leidsche Rijn">
   <div class="junction-media">
@@ -137,6 +173,36 @@
       <li><b data-i18n="tr_t2k">Faster route</b> <span data-i18n="tr_t2v">offered while driving, never switched for you</span></li>
       <li><b data-i18n="tr_t3k">Jam countdown</b> <span data-i18n="tr_t3v">metres to go and minutes lost</span></li>
     </ul>
+  </div>
+</section>
+
+<!-- km 22 · a jam on the route -->
+<section class="lanes scene" id="jam" data-km="22" data-place="A2 near Vinkeveen" data-cuts=".3,.82">
+  <div class="lanes-sticky">
+    <div class="wrap lanes-grid">
+      <div class="lanes-copy">
+        <p class="post"><b>A2</b><span>22,0</span></p>
+        <h2 data-i18n="jm_h">Red before you see the brake lights.</h2>
+        <ol class="steps">
+          <li class="on"><b class="mono">2 km</b><p data-i18n="jm_s1">The jam is on your route before you reach it: red where it stands, orange where it slows, and the six minutes already in your arrival time.</p></li>
+          <li><b class="mono" data-i18n="jm_s2k">In it</b><p data-i18n="jm_s2">A countdown through it: what is left and how far through you are. The map zooms in, because you are crawling.</p></li>
+          <li><b class="mono" data-i18n="jm_s3k">Clear</b><p data-i18n="jm_s3">The red ends, the card goes, the arrival time holds.</p></li>
+        </ol>
+      </div>
+      <div class="sim day" aria-hidden="true">
+        <canvas class="world"></canvas>
+        <div class="sim-haze"></div>
+        <div class="tcard">
+          <span class="tico"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 16h14l-1.6-5.2A2 2 0 0 0 15.5 9.4h-7a2 2 0 0 0-1.9 1.4zM6.5 19v-3M17.5 19v-3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="13.6" r="1" fill="#fff"/><circle cx="16" cy="13.6" r="1" fill="#fff"/></svg></span>
+          <div class="tbody"><div class="t1" data-j="t1">Traffic jam in 2.0 km</div><div class="t2" data-j="t2">2.4 km jam · +6 min</div><div class="tbar" data-j="bar" hidden><i></i></div></div>
+        </div>
+        <div class="sim-chrome">
+          <div class="speed"><span class="limit">100</span><span class="mono" data-j="speed">100</span><small>km/h</small></div>
+        </div>
+        <div class="acard"><small data-i18n="jm_arr">Arrival</small><b class="mono" data-j="arr">10:52</b><span class="achip" data-j="chip">+6 min</span></div>
+      </div>
+    </div>
+    <div class="lanes-progress" aria-hidden="true"><i></i></div>
   </div>
 </section>
 
@@ -236,30 +302,40 @@
 </section>
 
 <!-- km 36,5 · sensor fusion -->
-<section class="sec fusion" data-km="36.5" data-place="Tunnels and city canyons">
-  <div class="wrap grid-fusion">
-    <div class="copy">
-      <p class="post rv"><b>Tunnel</b><span>36,5</span></p>
-      <h2 class="rv" data-i18n="fu_h">Still moving when GPS stops.</h2>
-      <p class="lead rv" data-i18n="fu_p">In a tunnel the gyroscope and accelerometer take over, the way a car’s own navigator does. Drivr learns how your phone sits in its holder during the drive, so any mount works.</p>
+<section class="lanes scene" id="tunnel" data-km="36.5" data-place="Tunnels and city canyons" data-cuts=".45,.64">
+  <div class="lanes-sticky">
+    <div class="wrap lanes-grid">
+      <div class="lanes-copy">
+        <p class="post"><b>Tunnel</b><span>36,5</span></p>
+        <h2 data-i18n="fu_h">Still moving when GPS stops.</h2>
+        <ol class="steps">
+          <li class="on"><b class="mono" data-i18n="tu_s1k">Portal</b><p data-i18n="tu_s1">GPS drops at the tunnel mouth. The gyroscope and accelerometer keep counting every metre and every bend.</p></li>
+          <li><b class="mono" data-i18n="tu_s2k">Queue</b><p data-i18n="tu_s2">45 seconds standing still under the river. The phone feels that you stopped, so the arrow stops too.</p></li>
+          <li><b class="mono" data-i18n="tu_s3k">Exit</b><p data-i18n="tu_s3">Out the other side a few metres from where you really are. GPS takes over again without a jump.</p></li>
+        </ol>
+      </div>
+      <div class="sim day" aria-hidden="true">
+        <canvas class="world"></canvas>
+        <div class="sim-haze"></div>
+        <div class="gcard">
+          <div class="sig" data-t="sig">GPS ●●●●</div>
+          <div class="gerr"><span data-i18n="tu_gps">GPS alone</span><b class="mono" data-t="gps">0 m</b></div>
+          <div class="gerr on"><span>Drivr</span><b class="mono" data-t="fused">0 m</b></div>
+          <div class="gnote" data-i18n="tu_off">off from where you really are</div>
+        </div>
+        <div class="sim-chrome">
+          <div class="speed"><span class="limit">80</span><span class="mono" data-t="speed">80</span><small>km/h</small></div>
+        </div>
+        <div class="qclock mono" data-t="clock" hidden>Standing 0 s</div>
+      </div>
     </div>
-    <div class="tunnel rv" id="tunnel" aria-hidden="true">
-      <svg viewBox="0 0 640 200">
-        <defs>
-          <pattern id="tarch" width="22" height="200" patternUnits="userSpaceOnUse"><path d="M0 0V200" stroke="#2A3038" stroke-width="2"/></pattern>
-        </defs>
-        <rect x="0" y="118" width="640" height="44" fill="#2A3038"/>
-        <path d="M0 140H640" stroke="#F2F0EA" stroke-width="2" stroke-dasharray="14 18" opacity=".6"/>
-        <path d="M170 162V82a40 40 0 0 1 40-40h220a40 40 0 0 1 40 40v80" fill="#0B0E11" stroke="#3A4048" stroke-width="2"/>
-        <rect x="172" y="44" width="296" height="74" fill="url(#tarch)" opacity=".6"/>
-        <rect x="170" y="118" width="300" height="44" fill="#1E242B"/>
-        <path d="M170 140H470" stroke="#F2F0EA" stroke-width="2" stroke-dasharray="14 18" opacity=".35"/>
-        <text x="320" y="96" text-anchor="middle" class="t-lbl" data-i18n="fu_tunnel">2.5 km tunnel · 45 s queue</text>
-        <g id="ghost"><circle r="9" fill="none" stroke="#8A929C" stroke-width="2" stroke-dasharray="3 3"/><text y="-16" text-anchor="middle" class="t-sm">GPS</text></g>
-        <g id="fused"><circle r="16" fill="#2F8CFF" opacity=".2"/><path d="M14 0 L-10 -11 L-5 0 L-10 11 Z" fill="#fff"/></g>
-        <text x="16" y="190" class="t-sm" id="signalTxt">GPS ●●●●</text>
-      </svg>
-    </div>
+    <div class="lanes-progress" aria-hidden="true"><i></i></div>
+  </div>
+</section>
+
+<section class="sec fusion fusion-after">
+  <div class="wrap">
+    <p class="lead rv" data-i18n="fu_p">In a tunnel the gyroscope and accelerometer take over, the way a car’s own navigator does. Drivr learns how your phone sits in its holder during the drive, so any mount works.</p>
     <div class="stats">
       <div class="stat rv"><div class="big"><span class="was">1.35 km</span><span class="arrow">→</span><span class="now">16 m</span></div><p data-i18n="fu_s1">mean position error, 2.5 km tunnel with a 45 s queue</p></div>
       <div class="stat rv" style="--d:.1s"><div class="big"><span class="was">108 m</span><span class="arrow">→</span><span class="now">6 m</span></div><p data-i18n="fu_s2">25 s without GPS round a corner, no route</p></div>
@@ -398,5 +474,6 @@
 </dialog>
 
 <script src="main.js" defer></script>
+<script src="scenes.js" defer></script>
 </body>
 </html>
